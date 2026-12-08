@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Imad's Room">
+<link rel="apple-touch-icon" href="room-icon.png">
+<link rel="icon" href="room-icon.png">
+<link rel="manifest" href="room-manifest.json">
+<title>Imad's Room</title>
+<style>
+/* ============================================================
+   Imad's Room — interactive room view with ring controls
+   Fits any landscape screen without scrolling (1rem follows the window size).
+   ============================================================ */
+@property --c { syntax: "<color>";  inherits: true; initial-value: rgba(0,0,0,0); }
+@property --o { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --b { syntax: "<number>"; inherits: true; initial-value: 0; }
+:root {
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Inter, Roboto, sans-serif;
+  --glass: rgba(28, 28, 32, .58); --glass-2: rgba(255,255,255,.08); --glass-3: rgba(255,255,255,.15);
+  --stroke: rgba(255,255,255,.09);
+  --text: #f5f5f7; --text-2: rgba(235,235,245,.62); --text-3: rgba(235,235,245,.38);
+  --on-bg: rgba(250,250,252,.94); --on-text: #1d1d1f; --on-text-2: rgba(29,29,31,.58);
+  --blue: #0a84ff; --green: #30d158; --red: #ff453a;
+  --spring: cubic-bezier(.34, 1.56, .64, 1); --smooth: cubic-bezier(.22, 1, .36, 1);
+  --r-xl: 2.2rem;
+  --spectrum: transparent; /* filled in by script */
+}
+html { font-size: clamp(7px, min(.82vw, 1.46vh), 26px); }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body { background: #000; color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; overflow: hidden;
+       user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+svg { display: block; }
+.hidden { display: none !important; }
+.glass { background: var(--glass); border: 1px solid var(--stroke); backdrop-filter: blur(36px) saturate(180%); -webkit-backdrop-filter: blur(36px) saturate(180%); }
+
+/* ambient background follows the lights */
+.ambient { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
+.ambient i { position: absolute; width: 60vmax; height: 60vmax; border-radius: 50%; filter: blur(10vmax); opacity: calc(.15 + var(--o) * .55);
+             background: var(--c); transition: --c 1.6s var(--smooth), --o 1.6s var(--smooth); }
+.ambient i:nth-child(1) { left: -20vmax; top: -15vmax; animation: d1 30s ease-in-out infinite alternate; }
+.ambient i:nth-child(2) { right: -22vmax; top: -10vmax; animation: d2 36s ease-in-out infinite alternate; }
+.ambient i:nth-child(3) { left: 25vmax; bottom: -35vmax; animation: d3 42s ease-in-out infinite alternate; }
+@keyframes d1 { to { transform: translate(12vmax, 10vmax) scale(1.15); } }
+@keyframes d2 { to { transform: translate(-12vmax, 12vmax) scale(.9); } }
+@keyframes d3 { to { transform: translate(-10vmax, -10vmax) scale(1.2); } }
+
+/* ---------- layout ---------- */
+.shell { position: relative; z-index: 1; height: 100%; display: grid; grid-template-rows: auto auto 1fr; gap: 1.4rem; padding: 2.2rem 2.6rem 2.4rem; }
+header { display: flex; align-items: flex-end; justify-content: space-between; gap: 2rem; }
+.hello { font-size: 1.2rem; color: var(--text-2); font-weight: 500; }
+h1 { font-size: 3.2rem; line-height: 1.05; margin: .2rem 0 0; font-weight: 700; letter-spacing: -.03em; }
+.hright { display: flex; align-items: center; gap: 1.2rem; }
+.clock { text-align: right; }
+.time { font-size: 3.2rem; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1; }
+.date { color: var(--text-2); font-size: 1.05rem; margin-top: .3rem; }
+.conn { display: flex; align-items: center; gap: .6rem; padding: .65rem 1.1rem; border-radius: 999px; font-size: 1rem; color: var(--text-2); }
+.conn .d { width: .65rem; height: .65rem; border-radius: 50%; background: var(--red); }
+.conn.ok .d { background: var(--green); animation: pulse 2.4s infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(48,209,88,.55); } 70% { box-shadow: 0 0 0 .7rem rgba(48,209,88,0); } 100% { box-shadow: 0 0 0 0 rgba(48,209,88,0); } }
+.icon-btn { width: 3.3rem; height: 3.3rem; border-radius: 50%; display: grid; place-items: center; }
+.icon-btn svg { width: 1.4rem; height: 1.4rem; }
+
+.scenes { display: flex; gap: .9rem; }
+.scene { position: relative; overflow: hidden; display: flex; align-items: center; gap: .8rem; padding: .85rem 1.5rem .85rem .9rem;
+         border-radius: 999px; font-size: 1.1rem; font-weight: 600; transition: transform .45s var(--spring), background .4s, color .4s; }
+.scene:active { transform: scale(.95); }
+.scene .si { width: 2.4rem; height: 2.4rem; border-radius: 50%; display: grid; place-items: center; background: var(--glass-3); transition: background .4s, color .4s; }
+.scene .si svg { width: 1.25rem; height: 1.25rem; }
+.scene.active { background: var(--on-bg); color: var(--on-text); }
+.scene.active .si { background: var(--sc); color: #fff; }
+.scene::after { content: ""; position: absolute; inset: 0; transform: translateX(-120%); background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.6) 50%, transparent 80%); }
+.scene.shine::after { animation: shine .9s var(--smooth); }
+@keyframes shine { to { transform: translateX(120%); } }
+
+.main { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0fr); gap: 0;
+        transition: grid-template-columns .65s var(--smooth), gap .65s var(--smooth); }
+.main.tv { grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr); gap: 1.4rem; }
+.main:not(.tv) .panel { opacity: 0; transform: translateX(4rem) scale(.96); pointer-events: none; padding-left: 0; padding-right: 0; border-width: 0; }
+.card { border-radius: var(--r-xl); box-shadow: 0 1.5rem 4rem rgba(0,0,0,.4); }
+
+/* ============================================================
+   RING DIAL (used around every light and for "All Lights")
+   inner ring = brightness, outer ring = colour (whites, then rainbow)
+   ============================================================ */
+.dial { position: relative; width: var(--D); aspect-ratio: 1; border-radius: 50%; --t: 1.25rem; --g: .45rem; touch-action: none; }
+.dial .ring { position: absolute; border-radius: 50%; pointer-events: none;
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--t) - .5px), #000 calc(100% - var(--t)));
+          mask: radial-gradient(farthest-side, transparent calc(100% - var(--t) - .5px), #000 calc(100% - var(--t)));
+  transition: transform .6s var(--spring), opacity .45s var(--smooth); }
+.dial .ring.outer { inset: 0; background: var(--spectrum); }
+.dial .ring.inner { inset: calc(var(--t) + var(--g));
+  background: conic-gradient(from 225deg,
+     color-mix(in srgb, var(--c) 30%, #000) 0deg,
+     var(--c) calc(var(--b) * 270deg),
+     rgba(255,255,255,.16) calc(var(--b) * 270deg),
+     rgba(255,255,255,.16) 270deg, transparent 270deg);
+  transition: transform .6s var(--spring) .05s, opacity .45s var(--smooth) .05s, --b .6s var(--smooth), --c 1s var(--smooth); }
+.dial.dragB .ring.inner { transition: transform .6s var(--spring), opacity .45s; }
+/* soft glow behind the rings */
+.dial::before { content: ""; position: absolute; inset: 12%; border-radius: 50%; background: var(--c); filter: blur(2.2rem);
+                opacity: calc(var(--b) * .55); transition: opacity .6s, --c 1s; pointer-events: none; }
+.dial:not(.on)::before { opacity: 0; }
+/* knobs ride on rotating arms */
+.dial .arm { position: absolute; pointer-events: none; transform: rotate(var(--ang, -135deg)); transition: transform .55s var(--spring), opacity .45s; }
+.dial .arm.outer { inset: 0; }
+.dial .arm.inner { inset: calc(var(--t) + var(--g)); }
+.dial .arm i { position: absolute; left: 50%; top: calc(var(--t) / 2); width: calc(var(--t) * 1.35); height: calc(var(--t) * 1.35);
+               transform: translate(-50%, -50%); border-radius: 50%; background: #fff;
+               box-shadow: 0 .2rem .7rem rgba(0,0,0,.45), inset 0 0 0 calc(var(--t) * .28) var(--kc, #fff); transition: transform .3s var(--spring); }
+.dial.dragB .arm.inner, .dial.dragC .arm.outer { transition: none; }
+.dial.dragB .arm.inner i, .dial.dragC .arm.outer i { transform: translate(-50%, -50%) scale(1.35); }
+/* off: rings fold away */
+.dial:not(.on) .ring, .dial:not(.on) .arm { opacity: 0; transform: scale(.55) rotate(-40deg); }
+.dial:not(.on) .arm { transform: scale(.55) rotate(var(--ang, -135deg)); }
+.dial:not(.on) { pointer-events: none; }
+.dial:not(.on) .orb { pointer-events: auto; }
+/* centre button */
+.orb { position: absolute; left: 50%; top: 50%; width: 38%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%;
+       display: grid; place-items: center; z-index: 2; color: var(--text-2);
+       background: rgba(40,40,46,.7); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+       box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 .8rem 2rem rgba(0,0,0,.5);
+       transition: transform .5s var(--spring), background .5s, color .5s, box-shadow .6s; }
+.orb svg { width: 45%; height: 45%; transition: transform .4s var(--spring), opacity .3s; }
+.orb .val { position: absolute; font-weight: 700; font-size: 1.35rem; letter-spacing: -.02em; opacity: 0; transform: scale(.6); transition: transform .4s var(--spring), opacity .25s; font-variant-numeric: tabular-nums; }
+.dial.dragB .orb svg { opacity: 0; transform: scale(.5); }
+.dial.dragB .orb .val { opacity: 1; transform: none; }
+.orb:active { transform: translate(-50%, -50%) scale(.88); }
+.dial.on .orb { background: var(--c); color: #fff; box-shadow: 0 0 0 .22rem rgba(255,255,255,.35), 0 0 2.4rem .1rem var(--c); }
+.orb::before { content: ""; position: absolute; inset: -.45rem; border-radius: 50%; border: .2rem solid transparent; pointer-events: none; }
+.pending .orb::before { border-top-color: #fff; border-right-color: rgba(255,255,255,.45); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.confirm .orb { animation: pop .6s var(--spring); }
+@keyframes pop { 40% { transform: translate(-50%, -50%) scale(1.18); } }
+.shake { animation: shake .5s; }
+@keyframes shake { 20%,60% { translate: -.5rem 0; } 40%,80% { translate: .5rem 0; } }
+.wave { position: absolute; left: 50%; top: 50%; width: 100%; height: 100%; border-radius: 50%; pointer-events: none;
+        border: .25rem solid var(--wc, #fff); transform: translate(-50%, -50%) scale(1); opacity: .9; animation: wave 1.1s var(--smooth) forwards; }
+@keyframes wave { to { transform: translate(-50%, -50%) scale(4); opacity: 0; border-width: .05rem; } }
+/* ring entrance (draws in when a light turns on) */
+.dial.justOn .ring.outer { animation: ringIn .8s var(--spring); }
+.dial.justOn .ring.inner { animation: ringIn .8s var(--spring) .08s both; }
+@keyframes ringIn { from { transform: scale(.55) rotate(-60deg); opacity: 0; } }
+
+/* ============================================================
+   ROOM STAGE
+   ============================================================ */
+.stage { position: relative; overflow: hidden; min-height: 0; isolation: isolate; }
+.room { position: absolute; inset: 0; }
+.wall { position: absolute; inset: 0; background: linear-gradient(90deg, #18161a 0%, #1c1a1f 62%, #232019 62.2%, #26231c 100%); }
+.floor { position: absolute; left: 0; right: 0; bottom: 0; height: 13%; background: linear-gradient(#141215, #0d0c0e); box-shadow: 0 -1px 0 rgba(255,255,255,.05); }
+.curtain { position: absolute; left: 0; top: 0; bottom: 13%; width: 7%; background: repeating-linear-gradient(90deg, #2a2730 0 .9rem, #232029 .9rem 1.8rem); box-shadow: inset -1rem 0 2rem rgba(0,0,0,.5); }
+.door { position: absolute; right: 2%; top: 22%; bottom: 13%; width: 15%; border-radius: .4rem .4rem 0 0; background: linear-gradient(90deg, #2c2820, #312c23); box-shadow: inset 0 0 0 .35rem #3a3429; }
+.door::after { content: ""; position: absolute; left: 10%; top: 52%; width: .5rem; height: 3rem; border-radius: .3rem; background: #6d6658; }
+.tube { position: absolute; right: 3%; top: 12%; width: 22%; height: 1.2%; min-height: .4rem; border-radius: 1rem; background: #3a3833; }
+.frame { position: absolute; left: 15.5%; top: 15%; height: 24%; aspect-ratio: 3/4; z-index: 3; border: .35rem solid #0c0c0e; border-radius: .2rem;
+         background: linear-gradient(160deg, #d9d3dd, #bdb6c4); box-shadow: 0 1rem 2rem rgba(0,0,0,.45); overflow: hidden; }
+.frame svg { width: 100%; height: 100%; opacity: .85; }
+.shelf { position: absolute; z-index: 3; left: 9%; top: 60%; width: 22%; height: 27%; border-radius: .3rem; background: linear-gradient(#1b191d, #121114); box-shadow: 0 1rem 2rem rgba(0,0,0,.4); }
+.bench { position: absolute; z-index: 3; left: 53%; top: 74%; width: 28%; height: 4%; border-radius: .6rem; background: #141317; box-shadow: 0 .8rem 1.4rem rgba(0,0,0,.5); }
+.dark { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: rgba(0,0,0,var(--dark, .35)); transition: background 1.2s var(--smooth); }
+.wash { position: absolute; z-index: 4; pointer-events: none; mix-blend-mode: screen; opacity: var(--o);
+        transition: --c 1.2s var(--smooth), --o 1.2s var(--smooth); filter: blur(1.1rem) saturate(1.25); }
+/* light beams: a soft cone of light that rises from each bulb and washes the wall (sized in rem so it keeps its shape on wide screens) */
+.wash.beam { top: -12%; }
+.wash.beam::before { content: ""; position: absolute; inset: 0;
+  background: linear-gradient(to top, var(--c) 0%, var(--c) 18%, color-mix(in srgb, var(--c) 80%, transparent) 45%, color-mix(in srgb, var(--c) 40%, transparent) 75%, transparent 100%);
+  clip-path: polygon(42% 100%, 58% 100%, 96% 0, 4% 0); filter: blur(1.3rem) saturate(1.3);
+  animation: breathe 7s ease-in-out infinite alternate; }
+.wash.beam::after { content: ""; position: absolute; left: -25%; right: -25%; bottom: -10%; height: 75%;
+  background: radial-gradient(ellipse 22% 26% at 50% 88%, #fff 0%, color-mix(in srgb, var(--c) 90%, #fff) 18%, transparent 60%),
+              radial-gradient(ellipse 50% 60% at 50% 90%, color-mix(in srgb, var(--c) 85%, transparent), transparent 72%),
+              radial-gradient(ellipse 48% 55% at 50% 45%, color-mix(in srgb, var(--c) 45%, transparent), transparent 75%);
+  animation: breathe 5s ease-in-out infinite alternate -2s; }
+#wash_left  { left: calc(21% - 13rem); width: 26rem; bottom: 36%; }
+#wash_right { left: calc(78% - 11rem); width: 22rem; bottom: 39%; }
+#wash_right::before, #wash_right::after { animation-delay: -3s; }
+#wash_floor { left: calc(49% - 36rem); width: 72rem; bottom: -8%; height: 50%; }
+#wash_floor::before { content: ""; position: absolute; inset: 0;
+  background: radial-gradient(ellipse 50% 70% at 50% 100%, var(--c), color-mix(in srgb, var(--c) 70%, transparent) 38%, transparent 75%);
+  animation: breathe 6s ease-in-out infinite alternate -1s; }
+#wash_floor::after { content: ""; position: absolute; left: 30%; right: 30%; bottom: 14%; height: 10%; border-radius: 50%;
+  background: color-mix(in srgb, var(--c) 70%, #fff); filter: blur(1.4rem); opacity: .8; }
+@keyframes breathe { from { transform: scale(1); filter: brightness(1); } to { transform: scale(1.04); filter: brightness(1.12); } }
+.vignette { position: absolute; inset: 0; z-index: 7; pointer-events: none; background: radial-gradient(ellipse 85% 85% at 50% 45%, transparent 55%, rgba(0,0,0,.55)); }
+
+/* TV */
+.tv3 { position: absolute; z-index: 5; left: 50%; top: 12%; height: 34%; aspect-ratio: 16/9; transform: translateX(-50%);
+       background: #0b0b0d; border-radius: .5rem; padding: .35rem; box-shadow: 0 1.5rem 3rem rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.06); transition: transform .5s var(--spring), box-shadow .6s; }
+.tv3:active { transform: translateX(-50%) scale(.98); }
+.screen { position: relative; width: 100%; height: 100%; border-radius: .25rem; overflow: hidden; background: #050506; }
+.screen .content { position: absolute; inset: 0; transform: scaleY(.006) scaleX(0); opacity: 0;
+  background: radial-gradient(ellipse at 20% 20%, #3d7bff 0%, transparent 55%), radial-gradient(ellipse at 80% 70%, #ff3d8b 0%, transparent 55%), radial-gradient(ellipse at 50% 100%, #7d3dff 0%, transparent 60%), #0b1030;
+  background-size: 160% 160%; transition: transform .7s var(--smooth), opacity .3s; }
+.tv3.on .screen .content { transform: none; opacity: 1; animation: tvOn .7s var(--smooth), aurora 14s ease-in-out .7s infinite alternate; }
+@keyframes tvOn { 0% { transform: scaleY(.006) scaleX(0); filter: brightness(4); } 40% { transform: scaleY(.006) scaleX(1); filter: brightness(4); } 100% { transform: none; filter: none; } }
+@keyframes aurora { to { background-position: 100% 100%; } }
+.screen .lbl { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; font-weight: 700; font-size: 1.9rem; opacity: 0; transition: opacity .6s .4s; text-shadow: 0 .2rem 1rem rgba(0,0,0,.4); }
+.screen .lbl small { display: block; font-size: .95rem; font-weight: 500; opacity: .7; }
+.tv3.on .screen .lbl { opacity: 1; }
+.screen::after { content: ""; position: absolute; inset: 0; background: linear-gradient(125deg, rgba(255,255,255,.07), transparent 40%); }
+.tv3.on { box-shadow: 0 1.5rem 3rem rgba(0,0,0,.55), 0 0 6rem -1rem rgba(90,120,255,.55); }
+.tv3 .led { position: absolute; right: 6%; bottom: -.15rem; width: .35rem; height: .35rem; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 .5rem #ff3b30; transition: opacity .4s; }
+.tv3.on .led { opacity: 0; }
+.soundbar { position: absolute; z-index: 5; left: 50%; top: 50%; width: 24%; height: 3%; transform: translateX(-50%); border-radius: .5rem; background: linear-gradient(#1a1a1d, #0e0e10); box-shadow: 0 .6rem 1.2rem rgba(0,0,0,.5); }
+
+/* light spots on the stage */
+.spot { position: absolute; z-index: 9; transform: translate(-50%, calc(var(--D) / -2)); display: flex; flex-direction: column; align-items: center; gap: .5rem; --D: 13rem; }
+.tag { display: flex; align-items: center; gap: .55rem; padding: .45rem .95rem; border-radius: 999px; font-size: 1rem; font-weight: 600; white-space: nowrap;
+       background: rgba(30,30,34,.72); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid var(--stroke); pointer-events: none;
+       transition: background .4s, color .4s; }
+.tag .pct { color: var(--text-2); font-variant-numeric: tabular-nums; font-weight: 500; }
+.tag .dot { width: .7rem; height: .7rem; border-radius: 50%; background: var(--c); box-shadow: 0 0 .6rem var(--c); transition: --c 1s; }
+.spot:not(.on) .tag .dot { background: #555; box-shadow: none; }
+
+.stagebar { position: absolute; z-index: 10; left: 1.4rem; right: 1.4rem; top: 1.3rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; pointer-events: none; }
+.stagebar > * { pointer-events: auto; }
+.hint { font-size: .95rem; color: var(--text-2); padding: .6rem 1rem; border-radius: 999px; display: flex; gap: 1rem; align-items: center; }
+.hint b { color: var(--text); font-weight: 600; }
+.legend { display: inline-flex; align-items: center; gap: .4rem; }
+.legend i { width: .9rem; height: .9rem; border-radius: 50%; }
+.legend .lb { background: conic-gradient(#fff 0 70%, rgba(255,255,255,.2) 0); }
+.legend .lc { background: conic-gradient(#ff3b30, #ffcc00, #34c759, #0a84ff, #bf5af2, #ff3b30); }
+.switch { width: 4.2rem; height: 2.5rem; border-radius: 999px; background: rgba(120,120,128,.4); position: relative; transition: background .4s; flex: none; }
+.switch::after { content: ""; position: absolute; top: .22rem; left: .22rem; width: 2.06rem; height: 2.06rem; border-radius: 50%; background: #fff; box-shadow: 0 .2rem .6rem rgba(0,0,0,.3); transition: transform .5s var(--spring); }
+.switch.on { background: var(--green); }
+.switch.on::after { transform: translateX(1.7rem); }
+.alltog { display: flex; align-items: center; gap: .8rem; padding: .45rem .5rem .45rem 1.1rem; border-radius: 999px; font-weight: 600; font-size: 1.05rem; }
+
+/* ============================================================
+   SIDE PANEL
+   ============================================================ */
+.panel { min-height: 0; display: flex; flex-direction: column; gap: 1.2rem; padding: 1.5rem; overflow: hidden; min-width: 0;
+         transition: opacity .45s var(--smooth), transform .65s var(--spring), padding .65s var(--smooth); }
+.phead { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex: none; }
+.phead .pt { font-size: 1.05rem; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.hidebtn { display: flex; align-items: center; gap: .5rem; height: 3rem; padding: 0 1.3rem 0 1rem; border-radius: 999px; background: var(--glass-3);
+           font-weight: 600; font-size: 1.05rem; white-space: nowrap; transition: transform .4s var(--spring), background .25s; }
+.hidebtn svg { width: 1.2rem; height: 1.2rem; }
+.hidebtn:active { transform: scale(.92); background: rgba(255,255,255,.25); }
+.spot.master { --D: 14.5rem; }
+.spot { transition: left .65s var(--smooth), top .65s var(--smooth); }
+.spot .dial { transition: width .65s var(--smooth); }
+.main.tv .spot { --D: 11.5rem; }
+.main.tv .spot.master { --D: 12rem; left: 89% !important; top: 21% !important; }
+.colors button { transition: transform .4s var(--spring), width .5s var(--smooth), height .5s var(--smooth); }
+.main.tv .colors .cl { display: none; }
+.main.tv .colors { padding: .45rem; gap: .45rem; }
+.main.tv .colors button { width: 2.2rem; height: 2.2rem; }
+.spot.master .tag { font-size: 1.05rem; }
+.colors { position: absolute; z-index: 10; right: 1.4rem; bottom: 1.3rem; display: flex; align-items: center; gap: .55rem; padding: .5rem .55rem .5rem 1.1rem; border-radius: 999px; }
+.colors .cl { font-size: .95rem; color: var(--text-2); font-weight: 600; margin-right: .3rem; white-space: nowrap; }
+.colors button { width: 2.7rem; height: 2.7rem; border-radius: 50%; background: var(--cc); flex: none;
+                 box-shadow: 0 0 .9rem -.1rem var(--cc), inset 0 0 0 .16rem rgba(255,255,255,.35); transition: transform .4s var(--spring); }
+.colors button:active { transform: scale(.82); }
+.tv3::after { content: "Tap for remote"; position: absolute; left: 50%; bottom: -2.6rem; transform: translateX(-50%); white-space: nowrap; font-size: .9rem; font-weight: 600;
+              color: var(--text-2); padding: .35rem .8rem; border-radius: 999px; background: rgba(30,30,34,.7); opacity: 0; transition: opacity .4s; pointer-events: none; }
+.main:not(.tv) .tv3::after { opacity: 1; }
+.view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1.1rem; animation: viewIn .5s var(--smooth); }
+@keyframes viewIn { from { opacity: 0; transform: translateY(1rem) scale(.98); } }
+.vhead { display: flex; align-items: center; gap: 1rem; }
+.vtitle { flex: 1; min-width: 0; }
+.vtitle .n { font-size: 1.45rem; font-weight: 700; letter-spacing: -.02em; }
+.vtitle .s { font-size: 1rem; color: var(--text-2); margin-top: .15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* TV view */
+.tvctl { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 1rem; transition: opacity .5s; }
+.tvview:not(.on) .tvctl { opacity: .35; pointer-events: none; }
+.padwrap { flex: 1; min-height: 0; display: grid; place-items: center; container-type: size; }
+.pad { position: relative; width: min(100cqw, 100cqh, 22rem); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 50% 40%, rgba(255,255,255,.14), rgba(255,255,255,.05)); box-shadow: inset 0 0 0 1px var(--stroke), 0 1rem 3rem rgba(0,0,0,.4); }
+.pad .seg { position: absolute; display: grid; place-items: center; color: var(--text-2); border-radius: 50%; width: 30%; height: 30%; transition: color .2s, transform .35s var(--spring); }
+.pad .seg svg { width: 38%; height: 38%; }
+.pad .up { top: 3%; left: 35%; } .pad .down { bottom: 3%; left: 35%; } .pad .left { left: 3%; top: 35%; } .pad .right { right: 3%; top: 35%; }
+.pad .seg:active { color: #fff; transform: scale(.85); }
+.pad .ok { position: absolute; inset: 31%; border-radius: 50%; background: rgba(255,255,255,.16); font-weight: 700; font-size: 1.3rem; box-shadow: 0 .6rem 1.6rem rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.2); transition: transform .35s var(--spring), background .25s; }
+.pad .ok:active { transform: scale(.9); background: rgba(255,255,255,.28); }
+.pad .glow { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity .35s;
+             background: conic-gradient(from calc(var(--a, 0) * 1deg - 45deg), rgba(10,132,255,.6) 0 90deg, transparent 90deg);
+             -webkit-mask: radial-gradient(circle, transparent 47%, #000 48%); mask: radial-gradient(circle, transparent 47%, #000 48%); }
+.pad .glow.show { opacity: 1; transition: opacity .05s; }
+.row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .7rem; }
+.rbtn { height: 3.6rem; border-radius: 1.1rem; display: flex; align-items: center; justify-content: center; gap: .5rem; font-weight: 600; font-size: 1rem; background: var(--glass-2); transition: transform .4s var(--spring), background .25s; position: relative; overflow: hidden; }
+.rbtn svg { width: 1.35rem; height: 1.35rem; }
+.rbtn:active { background: var(--glass-3); transform: scale(.94); }
+.rbtn.yt { background: #ff0033; } .rbtn.nf { background: #0b0b0b; color: #e50914; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); font-weight: 800; letter-spacing: .03em; }
+.vol { position: relative; height: 3.8rem; border-radius: 1.2rem; overflow: hidden; background: rgba(120,120,128,.24); touch-action: none; cursor: grab; transition: transform .45s var(--spring); flex: none; }
+.vol .fill { position: absolute; inset: 0 auto 0 0; width: calc(var(--v, 0) * 100%); background: linear-gradient(90deg, #e9eef8, #fff); transition: width .5s var(--smooth); }
+.vol.dragging { transform: scale(1.02); } .vol.dragging .fill { transition: none; }
+.vol .vl { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 1.2rem; pointer-events: none; mix-blend-mode: difference; color: #fff; font-weight: 650; font-variant-numeric: tabular-nums; }
+.vol .vl svg { width: 1.45rem; height: 1.45rem; }
+.vol.busy::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(10,132,255,.3), transparent); animation: sweep 1s linear infinite; }
+@keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.tvicon { width: 3.6rem; height: 3.6rem; border-radius: 1.1rem; display: grid; place-items: center; background: var(--glass-3); flex: none; transition: background .5s, box-shadow .5s; }
+.tvicon svg { width: 1.7rem; height: 1.7rem; }
+.tvview.on .tvicon { background: var(--blue); box-shadow: 0 0 2rem -.2rem var(--blue); }
+.power { width: 3.6rem; height: 3.6rem; border-radius: 50%; display: grid; place-items: center; background: var(--glass-3); color: var(--text-2); flex: none; transition: background .4s, color .4s, box-shadow .4s, transform .45s var(--spring); }
+.power svg { width: 1.6rem; height: 1.6rem; }
+.power:active { transform: scale(.9); }
+.tvview.on .power { background: var(--red); color: #fff; box-shadow: 0 0 1.8rem -.3rem var(--red); }
+
+.ripple { position: absolute; border-radius: 50%; pointer-events: none; transform: translate(-50%, -50%) scale(0); background: currentColor; opacity: .2; animation: ripple .7s var(--smooth) forwards; }
+@keyframes ripple { to { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+.toasts { position: fixed; left: 50%; bottom: 2rem; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; align-items: center; gap: .6rem; pointer-events: none; }
+.toast { display: flex; align-items: center; gap: .8rem; padding: .85rem 1.4rem .85rem .85rem; border-radius: 999px; font-size: 1.1rem; font-weight: 600;
+         background: rgba(44,44,48,.82); backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%); border: 1px solid var(--stroke); box-shadow: 0 1rem 3rem rgba(0,0,0,.45); animation: tin .55s var(--spring) both; }
+.toast.out { animation: tout .4s var(--smooth) both; }
+.toast .ti { width: 2.1rem; height: 2.1rem; border-radius: 50%; display: grid; place-items: center; background: var(--tc, var(--green)); color: #fff; }
+.toast .ti svg { width: 1.15rem; height: 1.15rem; }
+@keyframes tin { from { transform: translateY(2rem) scale(.85); opacity: 0; } }
+@keyframes tout { to { transform: translateY(1rem) scale(.9); opacity: 0; } }
+.enter { animation: rise .9s var(--smooth) both; animation-delay: calc(var(--i, 0) * 80ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(2rem) scale(.97); } }
+
+/* setup */
+.setup { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 2rem; }
+.setup .box { width: min(40rem, 100%); padding: 2.4rem; border-radius: var(--r-xl); }
+.setup h2 { font-size: 2rem; margin: 0 0 .4rem; letter-spacing: -.02em; }
+.setup p, .setup li { color: var(--text-2); font-size: 1.05rem; line-height: 1.5; }
+.setup ol { padding-left: 1.3rem; margin: 1rem 0 1.4rem; }
+.setup label { display: block; font-size: .95rem; color: var(--text-2); margin-bottom: .4rem; }
+.setup input { width: 100%; font: inherit; font-size: 1.1rem; color: var(--text); background: var(--glass-2); border: 1px solid var(--stroke); border-radius: 1rem; padding: 1rem 1.1rem; margin-bottom: 1.1rem; outline: none; user-select: text; -webkit-user-select: text; }
+.setup input:focus { border-color: var(--blue); box-shadow: 0 0 0 .25rem rgba(10,132,255,.25); }
+.cta { width: 100%; height: 3.8rem; border-radius: 1.1rem; background: var(--blue); color: #fff; font-weight: 650; font-size: 1.15rem; }
+.err { color: var(--red); min-height: 1.5rem; margin-bottom: .6rem; }
+
+/* ============================================================
+   PHONE (portrait) — whole room on one screen, no scrolling
+   ============================================================ */
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  html { font-size: clamp(8px, min(2.6vw, 1.2dvh), 15px); }
+  body { overscroll-behavior: none; -webkit-touch-callout: none; }
+  .shell { height: 100dvh; gap: 1rem; padding: calc(env(safe-area-inset-top) + 1rem) 1.2rem calc(env(safe-area-inset-bottom) + 1rem); }
+  header { align-items: center; }
+  .hello { font-size: 1.2rem; }
+  h1 { font-size: 2.8rem; }
+  .hright { gap: .7rem; }
+  #fullBtn, .date { display: none; }
+  .conn { padding: .75rem; gap: 0; font-size: 0; }
+  .conn .d { width: .9rem; height: .9rem; }
+  .time { font-size: 2.6rem; }
+  .scenes { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -1.2rem; padding: .1rem 1.2rem; -webkit-overflow-scrolling: touch; }
+  .scenes::-webkit-scrollbar { display: none; }
+  .scene { flex: none; font-size: 1.25rem; padding: .7rem 1.4rem .7rem .7rem; }
+  .scene .si { width: 2.8rem; height: 2.8rem; }
+  .main, .main.tv { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .stage { border-radius: 2.6rem; }
+  .stagebar, .frame, .shelf, .bench, .soundbar, .tube { display: none; }
+  .floor { height: 42%; }
+  .curtain { bottom: 42%; width: 9%; }
+  .door { top: 24%; bottom: 42%; width: 17%; right: 3%; }
+  .tv3 { top: 5%; height: auto; width: 64%; }
+  .tv3::after { bottom: -2.8rem; font-size: 1.1rem; }
+  .screen .lbl { font-size: 2.2rem; } .screen .lbl small { font-size: 1.1rem; }
+  /* dials: 2 x 2, bulbs on the wall, TP-Link + All Lights on the floor */
+  .spot, .main.tv .spot, .spot.master, .main.tv .spot.master { --D: 13rem; }
+  .spot .dial { --t: 1.55rem; --g: .4rem; }
+  .spot[data-key="left"]  { left: 25% !important; top: 42% !important; }
+  .spot[data-key="right"] { left: 75% !important; top: 42% !important; }
+  .spot[data-key="floor"] { left: 26% !important; top: 72% !important; }
+  .spot.master, .main.tv .spot.master { left: 74% !important; top: 72% !important; }
+  .tag, .spot.master .tag { font-size: 1.15rem; padding: .45rem .9rem; }
+  .orb .val { font-size: 1.6rem; }
+  .colors, .main.tv .colors { left: 1rem; right: 1rem; bottom: 1rem; justify-content: space-between; gap: .3rem; padding: .55rem; }
+  .colors .cl, .main.tv .colors .cl { display: none; }
+  .colors button, .main.tv .colors button { width: 3.7rem; height: 3.7rem; }
+  #wash_left  { left: calc(25% - 11rem); width: 22rem; top: -6%; bottom: 58%; }
+  #wash_right { left: calc(75% - 11rem); width: 22rem; top: -6%; bottom: 58%; }
+  #wash_floor { left: calc(26% - 22rem); width: 44rem; bottom: 16%; height: 34%; }
+  /* TV remote: full screen sheet with a Hide button */
+  .panel, .main:not(.tv) .panel { position: fixed; inset: 0; z-index: 30; border-radius: 0; border-width: 0; gap: 1.3rem; display: flex;
+    padding: calc(env(safe-area-inset-top) + 1.2rem) 1.6rem calc(env(safe-area-inset-bottom) + 1.6rem);
+    background: rgba(14,14,18,.86); transition: transform .55s var(--smooth), opacity .4s; }
+  .main:not(.tv) .panel { transform: translateY(104%); opacity: 1; pointer-events: none; }
+  .main.tv .panel { transform: none; opacity: 1; }
+  .phead .pt { font-size: 1.4rem; }
+  .hidebtn { height: 4.2rem; font-size: 1.35rem; padding: 0 1.6rem 0 1.3rem; }
+  .hidebtn svg { width: 1.4rem; height: 1.4rem; }
+  .vtitle .n { font-size: 1.9rem; } .vtitle .s { font-size: 1.2rem; }
+  .tvicon, .power { width: 4.4rem; height: 4.4rem; }
+  .pad { width: min(100cqw, 100cqh, 34rem); }
+  .pad .ok { font-size: 1.7rem; }
+  .row3 { gap: .9rem; }
+  .rbtn { height: 4.8rem; font-size: 1.25rem; border-radius: 1.4rem; }
+  .vol { height: 5rem; border-radius: 1.5rem; }
+  .vol .vl { font-size: 1.3rem; }
+  .setup input { font-size: 16px; }
+  .toasts { bottom: calc(env(safe-area-inset-bottom) + 1.5rem); }
+  .toast { font-size: 1.25rem; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+</style>
+</head>
+<body>
+<div class="ambient" id="ambient"><i></i><i></i><i></i></div>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a7 7 0 0 0-4.2 12.6c.7.5 1.2 1.3 1.2 2.2V18h6v-1.2c0-.9.5-1.7 1.2-2.2A7 7 0 0 0 12 2Zm-3 18v.5A1.5 1.5 0 0 0 10.5 22h3a1.5 1.5 0 0 0 1.5-1.5V20H9Z"/></symbol>
+    <symbol id="i-strip" viewBox="0 0 24 24"><path fill="currentColor" d="M4 15h16a2 2 0 0 1 0 4H4a2 2 0 0 1 0-4Z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 11l-1-3M12 10V6.5M18 11l1-3"/></symbol>
+    <symbol id="i-all" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="6" cy="8" r="3"/><circle cx="18" cy="8" r="3"/><circle cx="12" cy="16" r="3"/></g></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path fill="currentColor" d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a.6.6 0 0 0-.8-.7A9.5 9.5 0 1 0 21.2 15.4a.6.6 0 0 0-.7-.8Z"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><path fill="currentColor" d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm0 2v2h2V6H5Zm12 0v2h2V6h-2ZM5 11v2h2v-2H5Zm12 0v2h2v-2h-2ZM5 16v2h2v-2H5Zm12 0v2h2v-2h-2ZM9 7v10h6V7H9Z"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2l1.8 5.6L19.5 9.5l-5.7 1.9L12 17l-1.8-5.6L4.5 9.5l5.7-1.9L12 2Zm6.5 11 .9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9.9-2.6ZM5.5 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7.7-2Z"/></symbol>
+    <symbol id="i-bright" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="3" r="1.3"/><circle cx="12" cy="21" r="1.3"/><circle cx="3" cy="12" r="1.3"/><circle cx="21" cy="12" r="1.3"/><circle cx="5.6" cy="5.6" r="1.3"/><circle cx="18.4" cy="18.4" r="1.3"/><circle cx="5.6" cy="18.4" r="1.3"/><circle cx="18.4" cy="5.6" r="1.3"/></g></symbol>
+    <symbol id="i-tv" viewBox="0 0 24 24"><path fill="currentColor" d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-6v1.5h3a1 1 0 1 1 0 2H7a1 1 0 1 1 0-2h3V18H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M6 15l6-6 6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3.2 2.8 11a1 1 0 0 0 1.3 1.5L5 11.8V19a2 2 0 0 0 2 2h3v-5h4v5h3a2 2 0 0 0 2-2v-7.2l.9.7A1 1 0 0 0 21.2 11L12 3.2Z"/></symbol>
+    <symbol id="i-playpause" viewBox="0 0 24 24"><path fill="currentColor" d="M3 5.5v13a1 1 0 0 0 1.5.9l9.5-6.5a1 1 0 0 0 0-1.7L4.5 4.6A1 1 0 0 0 3 5.5ZM16 5h2v14h-2zM20 5h2v14h-2z"/></symbol>
+    <symbol id="i-spk" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3V9Z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.5 9a4 4 0 0 1 0 6M18.5 6a8 8 0 0 1 0 12"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3V9Z"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="m16 9 5 6m0-6-5 6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="i-yt" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.5v13l11-6.5-11-6.5Z"/></symbol>
+    <symbol id="i-flower" viewBox="0 0 60 80"><g fill="none" stroke="#5a7a4a" stroke-width="1.2"><path d="M30 78C30 60 28 45 24 30M30 78c2-18 8-30 14-40M30 78c-4-14-10-22-16-28"/></g><g fill="#6b5aa8" opacity=".85"><circle cx="24" cy="28" r="5"/><circle cx="20" cy="24" r="4"/><circle cx="28" cy="24" r="4"/><circle cx="44" cy="36" r="4.5"/><circle cx="40" cy="32" r="3.5"/><circle cx="14" cy="48" r="4"/><circle cx="36" cy="18" r="3"/></g><g fill="#7aa060"><ellipse cx="34" cy="50" rx="5" ry="2" transform="rotate(-30 34 50)"/><ellipse cx="22" cy="56" rx="5" ry="2" transform="rotate(25 22 56)"/></g></symbol>
+  </defs>
+</svg>
+
+<div class="shell hidden" id="app">
+  <header>
+    <div class="enter" style="--i:0"><div class="hello" id="hello">Good evening</div><h1>Imad's Room</h1></div>
+    <div class="hright enter" style="--i:1">
+      <div class="conn glass" id="conn"><span class="d"></span><span id="connText">Connecting…</span></div>
+      <button class="icon-btn glass" id="fullBtn" aria-label="Full screen"><svg><use href="#i-full"/></svg></button>
+      <div class="clock"><div class="time" id="time">--:--</div><div class="date" id="date"></div></div>
+    </div>
+  </header>
+
+  <nav class="scenes enter" style="--i:2" id="scenes"></nav>
+
+  <div class="main">
+    <section class="stage card glass enter" style="--i:3" id="stage">
+      <div class="room" id="room">
+        <div class="wall"></div><div class="tube"></div><div class="curtain"></div><div class="door"></div>
+        <div class="floor"></div>
+        <div class="dark" id="dark"></div>
+        <div class="wash beam" id="wash_left"></div>
+        <div class="wash beam" id="wash_right"></div>
+        <div class="wash" id="wash_floor"></div>
+        <div class="frame"><svg viewBox="0 0 60 80"><use href="#i-flower"/></svg></div>
+        <div class="shelf"></div>
+        <div class="bench"></div>
+        <button class="tv3" id="tv3" aria-label="TV"><div class="screen"><div class="content"></div><div class="lbl" id="tvLbl"></div></div><span class="led"></span></button>
+        <div class="soundbar"></div>
+        <div class="vignette"></div>
+        <div class="spot" data-key="left"  style="left:21%; top:64%"></div>
+        <div class="spot" data-key="right" style="left:78%; top:61%"></div>
+        <div class="spot" data-key="floor" style="left:49%; top:76%"></div>
+        <div class="spot master" data-key="all" style="left:90%; top:22%"></div>
+      </div>
+      <div class="stagebar">
+        <div class="hint glass"><span><b>Tap</b> a light to switch it</span>
+          <span class="legend"><i class="lb"></i>inner ring: brightness</span>
+          <span class="legend"><i class="lc"></i>outer ring: colour</span></div>
+      </div>
+      <div class="colors glass" id="chips"><span class="cl">All lights</span></div>
+    </section>
+
+    <aside class="panel card glass enter" style="--i:4" id="panel">
+      <div class="phead">
+        <span class="pt">TV remote</span>
+        <button class="hidebtn" id="hideTv" aria-label="Hide TV remote"><svg><use href="#i-x"/></svg>Hide</button>
+      </div>
+
+      <div class="view tvview" id="tvView">
+        <div class="vhead">
+          <div class="tvicon"><svg><use href="#i-tv"/></svg></div>
+          <div class="vtitle"><div class="n">Smart TV Pro</div><div class="s" id="tvState">–</div></div>
+          <button class="power" id="tvPower" aria-label="TV power"><svg><use href="#i-power"/></svg></button>
+        </div>
+        <div class="tvctl">
+          <div class="padwrap">
+            <div class="pad">
+              <div class="glow" id="padGlow"></div>
+              <button class="seg up" data-key="DPAD_UP" data-a="0" aria-label="Up"><svg><use href="#i-up"/></svg></button>
+              <button class="seg right" data-key="DPAD_RIGHT" data-a="90" aria-label="Right"><svg style="transform:rotate(90deg)"><use href="#i-up"/></svg></button>
+              <button class="seg down" data-key="DPAD_DOWN" data-a="180" aria-label="Down"><svg style="transform:rotate(180deg)"><use href="#i-up"/></svg></button>
+              <button class="seg left" data-key="DPAD_LEFT" data-a="270" aria-label="Left"><svg style="transform:rotate(270deg)"><use href="#i-up"/></svg></button>
+              <button class="ok" data-key="DPAD_CENTER">OK</button>
+            </div>
+          </div>
+          <div class="row3">
+            <button class="rbtn" data-key="BACK"><svg><use href="#i-back"/></svg>Back</button>
+            <button class="rbtn" data-key="MEDIA_PLAY_PAUSE"><svg><use href="#i-playpause"/></svg>Play</button>
+            <button class="rbtn" id="muteBtn"><svg><use href="#i-mute"/></svg><span>Mute</span></button>
+          </div>
+          <div class="vol" id="vol"><div class="fill"></div><div class="vl"><svg><use href="#i-spk"/></svg><span id="volVal">–</span></div></div>
+          <div class="row3">
+            <button class="rbtn yt" data-app="https://www.youtube.com"><svg><use href="#i-yt"/></svg>YouTube</button>
+            <button class="rbtn nf" data-app="https://www.netflix.com/title">NETFLIX</button>
+            <button class="rbtn" data-key="HOME"><svg><use href="#i-home"/></svg>Home</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div class="setup hidden" id="setup">
+  <div class="box glass enter">
+    <h2>Connect to Home Assistant</h2>
+    <p>Only needed once on this screen. The key stays in this browser.</p>
+    <ol>
+      <li>In Home Assistant, click your <b>name</b> (bottom-left) → <b>Security</b>.</li>
+      <li>Under <b>Long-lived access tokens</b>, click <b>Create token</b> and copy it.</li>
+      <li>Paste it below and tap <b>Connect</b>.</li>
+    </ol>
+    <label for="host">Home Assistant address</label>
+    <input id="host" value="192.168.1.138" placeholder="https://xxxx.ui.nabu.casa" autocomplete="off" spellcheck="false" autocapitalize="off">
+    <p style="margin:-.6rem 0 1rem;font-size:.9rem">At home you can use <b>192.168.1.138</b>. To use it from anywhere, paste your Home Assistant Cloud address (Settings → Home Assistant Cloud → Remote control).</p>
+    <label for="token">Access token</label>
+    <input id="token" type="password" placeholder="Paste the token here" autocomplete="off">
+    <div class="err" id="err"></div>
+    <button class="cta" id="connectBtn">Connect</button>
+  </div>
+</div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+"use strict";
+/* ============================================================
+   Devices — matched to the room photo
+   ============================================================ */
+const LIGHTS = {
+  left:  { id: "light.imads_room_imads_left_bulb",  name: "Left Bulb",  icon: "bulb" },
+  right: { id: "light.imads_room_imads_right_bulb", name: "Right Bulb", icon: "bulb" },
+  floor: { id: "light.imads_room_tplink_light",     name: "TP-Link",    icon: "strip" },
+};
+const KEYS = Object.keys(LIGHTS);
+const ALL = KEYS.map((k) => LIGHTS[k].id);
+const TV = "media_player.imads_room_smart_tv_pro";
+const TV_REMOTE = "remote.imads_room_smart_tv_pro";
+
+const QUICK = [
+  ["Candle", "#ffae52", { color_temp_kelvin: 2700 }], ["Daylight", "#fff1dc", { color_temp_kelvin: 4000 }],
+  ["Cool", "#d6e6ff", { color_temp_kelvin: 6000 }],   ["Pink", "#ff2d92", { hs_color: [325, 90] }],
+  ["Red", "#ff3b30", { hs_color: [2, 95] }],           ["Orange", "#ff9500", { hs_color: [32, 100] }],
+  ["Blue", "#0aa0ff", { hs_color: [200, 95] }],        ["Purple", "#bf5af2", { hs_color: [285, 80] }],
+];
+const SCENES = [
+  { name: "All On",  icon: "bulb",   c: "#ff9f0a", run: () => lightCall(ALL, "turn_on"), msg: "All lights on" },
+  { name: "All Off", icon: "power",  c: "#636366", run: () => lightCall(ALL, "turn_off"), msg: "All lights off" },
+  { name: "Relax",   icon: "moon",   c: "#ff9f0a", run: () => lightCall(ALL, "turn_on", { brightness_pct: 40, color_temp_kelvin: 2700 }), msg: "Relax" },
+  { name: "Bright",  icon: "bright", c: "#ffcc00", run: () => lightCall(ALL, "turn_on", { brightness_pct: 100, color_temp_kelvin: 4500 }), msg: "Bright" },
+  { name: "Movie",   icon: "film",   c: "#5e5ce6", msg: "Movie time", run: () => {
+      lightCall([LIGHTS.left.id, LIGHTS.right.id], "turn_on", { brightness_pct: 15, hs_color: [240, 80] });
+      lightCall([LIGHTS.floor.id], "turn_on", { brightness_pct: 10, hs_color: [280, 80] });
+      if (!tvOn()) call("media_player", "turn_on", TV).catch(() => {}); } },
+  { name: "Gaming",  icon: "spark",  c: "#ff2d92", msg: "Gaming", run: () => {
+      lightCall([LIGHTS.left.id], "turn_on", { brightness_pct: 100, hs_color: [320, 95] });
+      lightCall([LIGHTS.right.id], "turn_on", { brightness_pct: 100, hs_color: [195, 95] });
+      lightCall([LIGHTS.floor.id], "turn_on", { brightness_pct: 100, hs_color: [350, 95] }); } },
+];
+
+/* ============================================================
+   Helpers
+   ============================================================ */
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const haptic = (ms = 8) => { try { navigator.vibrate && navigator.vibrate(ms); } catch {} };
+const keyOf = (id) => KEYS.find((k) => LIGHTS[k].id === id);
+const rgb = (s) => (s?.attributes?.rgb_color ? `rgb(${s.attributes.rgb_color.join(",")})` : "rgb(255,184,92)");
+const isOn = (id) => states[id]?.state === "on";
+const pctOf = (id) => (isOn(id) ? Math.round((states[id].attributes.brightness || 0) / 2.55) : 0);
+const tvOn = () => { const s = states[TV]; return !!s && !["off", "unavailable", "standby"].includes(s.state); };
+function hslToRgb(h, s, l) { s /= 100; l /= 100; const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return [f(0), f(8), f(4)].map((x) => Math.round(x * 255)); }
+function kelvinToRgb(k) { const t = k / 100;
+  const r = t <= 66 ? 255 : 329.7 * Math.pow(t - 60, -0.1332);
+  const g = t <= 66 ? 99.47 * Math.log(t) - 161.12 : 288.12 * Math.pow(t - 60, -0.0755);
+  const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.52 * Math.log(t - 10) - 305.04;
+  return [r, g, b].map((x) => Math.round(clamp(x, 0, 255))); }
+
+function toast(text, kind = "ok") {
+  const el = document.createElement("div"); el.className = "toast";
+  el.style.setProperty("--tc", kind === "ok" ? "var(--green)" : kind === "err" ? "var(--red)" : "var(--blue)");
+  el.innerHTML = `<span class="ti"><svg><use href="#i-${kind === "err" ? "x" : "check"}"/></svg></span><span></span>`;
+  el.lastChild.textContent = text;
+  const box = $("toasts"); box.appendChild(el); while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 400); }, 2000);
+}
+document.addEventListener("pointerdown", (e) => {
+  const t = e.target.closest(".rbtn, .chip, .scene, .cta, .icon-btn"); if (!t) return;
+  haptic(); const r = t.getBoundingClientRect(), size = Math.max(r.width, r.height) * 2.2;
+  const rp = document.createElement("span"); rp.className = "ripple";
+  rp.style.cssText = `width:${size}px;height:${size}px;left:${e.clientX - r.left}px;top:${e.clientY - r.top}px`;
+  if (getComputedStyle(t).position === "static") t.style.position = "relative"; t.style.overflow = "hidden";
+  t.appendChild(rp); setTimeout(() => rp.remove(), 700);
+});
+document.addEventListener("contextmenu", (e) => e.preventDefault());
+
+/* ============================================================
+   Colour ring: first 60° = whites (warm → cool), then the rainbow
+   ============================================================ */
+const ARC = 270, WHITE_END = 60, HUE_START = 64;
+(() => {
+  const stops = ["#ff9d3d 0deg", "#ffd6a0 20deg", "#fff6ea 38deg", "#e8f0ff 50deg", "#b9d2ff 60deg"];
+  for (let i = 0; i <= 12; i++) { const h = i * 30; stops.push(`hsl(${h} 95% 58%) ${(HUE_START + (i / 12) * (ARC - HUE_START)).toFixed(1)}deg`); }
+  stops.push(`transparent ${ARC}deg`);
+  document.documentElement.style.setProperty("--spectrum", `conic-gradient(from 225deg, ${stops.join(", ")})`);
+})();
+function colourFromT(t, ids) {
+  const deg = t * ARC;
+  if (deg <= WHITE_END + 2) {
+    const lo = Math.max(...ids.map((id) => states[id]?.attributes?.min_color_temp_kelvin || 2500));
+    const hi = Math.min(...ids.map((id) => states[id]?.attributes?.max_color_temp_kelvin || 6500));
+    const k = Math.round((2400 + (Math.min(deg, WHITE_END) / WHITE_END) * (6500 - 2400)) / 50) * 50;
+    const kk = clamp(k, lo, hi);
+    return { data: { color_temp_kelvin: kk }, css: `rgb(${kelvinToRgb(kk).join(",")})`, label: kk < 3300 ? "Warm white" : kk < 4800 ? "Daylight" : "Cool white" };
+  }
+  const h = Math.round(clamp((deg - HUE_START) / (ARC - HUE_START), 0, 1) * 360) % 360;
+  return { data: { hs_color: [h, 92] }, css: `hsl(${h} 95% 58%)`, label: hueName(h) };
+}
+function tFromState(s) {
+  const a = s?.attributes; if (!a) return null;
+  if (a.color_temp_kelvin) return clamp((a.color_temp_kelvin - 2400) / (6500 - 2400), 0, 1) * WHITE_END / ARC;
+  if (a.hs_color) return (HUE_START + (a.hs_color[0] / 360) * (ARC - HUE_START)) / ARC;
+  return null;
+}
+const hueName = (h) => ["Red", "Orange", "Yellow", "Lime", "Green", "Mint", "Cyan", "Sky", "Blue", "Violet", "Purple", "Pink", "Red"][Math.round(h / 30)];
+
+/* ============================================================
+   Ring dial component
+   ============================================================ */
+const dials = [];
+function createDial(host, { ids, icon, label, master = false }) {
+  const el = document.createElement("div");
+  el.className = "dial";
+  el.innerHTML = `<div class="ring outer"></div><div class="ring inner"></div>
+    <div class="arm outer"><i></i></div><div class="arm inner"><i></i></div>
+    <button class="orb" aria-label="${label} on/off"><svg><use href="#i-${icon}"/></svg><span class="val">0%</span></button>`;
+  host.appendChild(el);
+  const d = { el, ids, master, label, drag: null, lastSend: 0, wasOn: false };
+  dials.push(d);
+
+  el.querySelector(".orb").addEventListener("click", () => {
+    haptic(12);
+    const any = ids.some(isOn);
+    lightCall(ids, any ? "turn_off" : "turn_on");
+    toast(`${label} ${any ? "off" : "on"}`);
+  });
+
+  const angleT = (e) => {
+    const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    let a = Math.atan2(e.clientX - cx, -(e.clientY - cy)) * 180 / Math.PI;   // 0 = top, clockwise
+    let rel = (a + 135 + 360) % 360;                                       // 0 = start of arc (bottom-left)
+    if (rel > ARC) rel = rel < ARC + 45 ? ARC : 0;                         // in the gap: snap to nearest end
+    return { t: rel / ARC, dist: Math.hypot(e.clientX - cx, e.clientY - cy), R: r.width / 2 };
+  };
+  const apply = (final) => {
+    const now = performance.now();
+    if (!final && now - d.lastSend < 380) return;
+    d.lastSend = now;
+    if (d.drag === "b") {
+      const p = Math.max(1, Math.round(d.t * 100));   // never switches off by dragging: use the centre button for that
+      lightCall(ids, "turn_on", { brightness_pct: p }, true);
+      if (final) toast(`${label} · ${p}%`);
+    } else {
+      const c = colourFromT(d.t, ids);
+      lightCall(ids, "turn_on", c.data, true);
+      if (final) toast(`${label} · ${c.label}`);
+    }
+  };
+  el.addEventListener("pointerdown", (e) => {
+    if (e.target.closest(".orb")) return;
+    const { t, dist, R } = angleT(e);
+    const tpx = parseFloat(getComputedStyle(el).getPropertyValue("--t")) * parseFloat(getComputedStyle(document.documentElement).fontSize) || R * 0.1;
+    if (dist < R * 0.38 / 1 * 0.5 + 4) return;            // inside the centre button
+    const outerInner = R - tpx * 1.25;                    // boundary between the two rings
+    d.drag = dist >= outerInner ? "c" : "b";
+    el.classList.add(d.drag === "b" ? "dragB" : "dragC");
+    el.setPointerCapture(e.pointerId); haptic(6);
+    d.t = t; d.lastSend = performance.now(); preview(d);   // first send happens on move / release
+  });
+  el.addEventListener("pointermove", (e) => { if (!d.drag) return; d.t = angleT(e).t; preview(d); apply(false); });
+  const end = () => { if (!d.drag) return; apply(true); el.classList.remove("dragB", "dragC"); d.drag = null; haptic(10); };
+  el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
+  return d;
+}
+function preview(d) {
+  const ang = -135 + d.t * ARC;
+  if (d.drag === "b") {
+    d.el.style.setProperty("--b", d.t);
+    d.el.querySelector(".arm.inner").style.setProperty("--ang", ang + "deg");
+    d.el.querySelector(".val").textContent = Math.max(1, Math.round(d.t * 100)) + "%";
+  } else {
+    const c = colourFromT(d.t, d.ids);
+    d.el.querySelector(".arm.outer").style.setProperty("--ang", ang + "deg");
+    d.el.querySelector(".arm.outer").style.setProperty("--kc", c.css);
+    d.el.style.setProperty("--c", c.css);
+  }
+}
+function renderDial(d) {
+  const onIds = d.ids.filter(isOn), on = onIds.length > 0;
+  const pct = on ? Math.round(onIds.reduce((s, id) => s + pctOf(id), 0) / onIds.length) : 0;
+  const first = states[onIds[0]];
+  if (on && !d.wasOn) { d.el.classList.remove("justOn"); void d.el.offsetWidth; d.el.classList.add("justOn"); }
+  d.wasOn = on;
+  d.el.classList.toggle("on", on);
+  if (d.drag) return;
+  d.el.style.setProperty("--c", on ? rgb(first) : "rgb(255,184,92)");
+  d.el.style.setProperty("--b", pct / 100);
+  d.el.querySelector(".arm.inner").style.setProperty("--ang", (-135 + (pct / 100) * ARC) + "deg");
+  d.el.querySelector(".val").textContent = pct + "%";
+  const t = tFromState(first);
+  if (t != null) {
+    d.el.querySelector(".arm.outer").style.setProperty("--ang", (-135 + t * ARC) + "deg");
+    d.el.querySelector(".arm.outer").style.setProperty("--kc", rgb(first));
+  }
+}
+
+/* ============================================================
+   Home Assistant connection
+   ============================================================ */
+let ws, msgId = 1, states = {}, authFailed = false, reconnectTimer;
+const waiters = {};
+function setConn(ok, t) { $("conn").classList.toggle("ok", ok); $("connText").textContent = t; }
+
+/* Home Assistant address: "192.168.1.138" (home Wi-Fi) or "https://xxxx.ui.nabu.casa" (anywhere) */
+const ON_HA = (location.protocol === "http:" || location.protocol === "https:") && location.pathname.startsWith("/local/");
+const DEFAULT_HOST = ON_HA ? location.origin : location.protocol === "https:" ? "" : "192.168.1.138";
+function cleanHost(raw) { const m = String(raw || "").trim().match(/^(https?:\/\/)?([^\/\s?#]+)/i); return m ? (m[1] || "").toLowerCase() + m[2] : ""; }
+function wsUrl(host) {
+  if (/^https:\/\//i.test(host)) return "wss://" + host.slice(8) + "/api/websocket";
+  if (/^http:\/\//i.test(host))  return "ws://" + host.slice(7) + "/api/websocket";
+  return (location.protocol === "https:" ? "wss://" : "ws://") + host + "/api/websocket";
+}
+function showSetup(msg = "") { $("setup").classList.remove("hidden"); $("app").classList.add("hidden"); $("host").value = store.get("ha_host") || DEFAULT_HOST; $("err").textContent = msg; }
+function showApp() { $("setup").classList.add("hidden"); $("app").classList.remove("hidden"); }
+function connect() {
+  const host = store.get("ha_host") || (ON_HA ? location.origin : null), token = store.get("ha_token");
+  if (!host || !token) return showSetup();
+  clearTimeout(reconnectTimer); setConn(false, "Connecting…");
+  try { ws = new WebSocket(wsUrl(host)); } catch { return showSetup("That address doesn't look right."); }
+  let opened = false;
+  ws.onmessage = (ev) => {
+    const m = JSON.parse(ev.data);
+    if (m.type === "auth_required") ws.send(JSON.stringify({ type: "auth", access_token: token }));
+    else if (m.type === "auth_invalid") { authFailed = true; ws.close(); store.del("ha_token"); showSetup("Home Assistant didn't accept that token. Please create a new one."); }
+    else if (m.type === "auth_ok") {
+      opened = true; authFailed = false; showApp(); setConn(true, "Connected");
+      send({ type: "get_states" }).then((res) => { res.forEach((s) => (states[s.entity_id] = s)); renderAll(); });
+      send({ type: "subscribe_events", event_type: "state_changed" });
+    } else if (m.type === "result" && waiters[m.id]) { const w = waiters[m.id]; delete waiters[m.id]; m.success ? w.ok(m.result) : w.err(m.error || {}); }
+    else if (m.type === "event" && m.event?.data?.new_state) { const s = m.event.data.new_state; states[s.entity_id] = s; onStateChanged(s.entity_id); }
+  };
+  ws.onclose = () => { setConn(false, "Reconnecting…"); if (!authFailed) reconnectTimer = setTimeout(connect, 3000); };
+  ws.onerror = () => { if (!opened && $("app").classList.contains("hidden")) showSetup("Can't reach Home Assistant at that address. Is the Mac with UTM running, and is the address right?"); };
+}
+function send(obj) {
+  return new Promise((ok, err) => {
+    if (!ws || ws.readyState !== 1) return err({ message: "Not connected" });
+    const id = msgId++; waiters[id] = { ok, err }; ws.send(JSON.stringify({ id, ...obj }));
+    setTimeout(() => { if (waiters[id]) { delete waiters[id]; err({ message: "No answer from Home Assistant" }); } }, 10000);
+  });
+}
+const call = (domain, service, entity_id, data = {}) => send({ type: "call_service", domain, service, service_data: data, target: { entity_id } });
+
+/* ============================================================
+   Light commands + feedback
+   ============================================================ */
+const pendT = {};
+const spotEl = (k) => document.querySelector(`.spot[data-key="${k}"]`);
+function wave(k, color) {
+  const orb = spotEl(k).querySelector(".orb"); const w = document.createElement("span");
+  w.className = "wave"; w.style.setProperty("--wc", color); orb.appendChild(w); setTimeout(() => w.remove(), 1150);
+}
+function lightCall(ids, service, data = {}, quiet = false) {
+  ids.forEach((id) => {
+    const k = keyOf(id), sp = spotEl(k);
+    if (!quiet) { sp.classList.add("pending"); clearTimeout(pendT[id]); pendT[id] = setTimeout(() => sp.classList.remove("pending"), 6000); }
+    const s = states[id]; if (!s) return;
+    const a = { ...s.attributes };
+    if (data.brightness_pct != null) a.brightness = Math.round(data.brightness_pct * 2.55);
+    if (data.hs_color) { a.rgb_color = hslToRgb(data.hs_color[0], data.hs_color[1], 55); a.hs_color = data.hs_color; a.color_temp_kelvin = null; }
+    if (data.color_temp_kelvin) { a.color_temp_kelvin = data.color_temp_kelvin; a.rgb_color = kelvinToRgb(data.color_temp_kelvin); }
+    const newState = service === "turn_off" ? "off" : "on";
+    if (newState === "on" && s.state !== "on") { if (!a.brightness) a.brightness = 255; if (!quiet) wave(k, rgb({ attributes: a })); }
+    states[id] = { ...s, state: newState, attributes: a };
+  });
+  renderAll();
+  return call("light", service, ids, data).catch((e) => {
+    ids.forEach((id) => { const sp = spotEl(keyOf(id)); sp.classList.remove("pending", "shake"); void sp.offsetWidth; sp.classList.add("shake"); });
+    toast(e?.message || "That didn't work", "err");
+  });
+}
+
+/* ============================================================
+   Build UI
+   ============================================================ */
+KEYS.forEach((k) => {
+  const sp = spotEl(k), L = LIGHTS[k];
+  createDial(sp, { ids: [L.id], icon: L.icon, label: L.name });
+  const tag = document.createElement("div"); tag.className = "tag";
+  tag.innerHTML = `<span class="dot"></span><span></span><span class="pct">–</span>`; tag.children[1].textContent = L.name;
+  sp.appendChild(tag);
+});
+const master = (() => { const sp = document.querySelector('.spot[data-key="all"]');
+  const d = createDial(sp, { ids: ALL, icon: "all", label: "All lights", master: true });
+  const tag = document.createElement("div"); tag.className = "tag";
+  tag.innerHTML = `<span class="dot"></span><span>All Lights</span><span class="pct" id="allPct">–</span>`; sp.appendChild(tag); return d; })();
+
+QUICK.forEach(([name, css, data]) => {
+  const b = document.createElement("button"); b.style.setProperty("--cc", css); b.title = name; b.setAttribute("aria-label", "All lights " + name);
+  b.onclick = () => { lightCall(ALL, "turn_on", data); toast(`All lights · ${name}`); };
+  $("chips").appendChild(b);
+});
+SCENES.forEach((sc) => {
+  const b = document.createElement("button"); b.className = "scene glass"; b.style.setProperty("--sc", sc.c);
+  b.innerHTML = `<span class="si"><svg><use href="#i-${sc.icon}"/></svg></span><span>${sc.name}</span>`;
+  b.onclick = () => {
+    document.querySelectorAll(".scene").forEach((x) => x.classList.remove("active", "shine")); void b.offsetWidth; b.classList.add("active", "shine");
+    sc.run(); toast(sc.msg); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove("active"), 4000);
+  };
+  $("scenes").appendChild(b);
+});
+
+/* TV panel: hidden until the TV is tapped */
+function openTV(open) {
+  const m = document.querySelector(".main"); if (m.classList.contains("tv") === open) return;
+  m.classList.toggle("tv", open); haptic(8);
+  if (open) { const v = $("tvView"); v.style.animation = "none"; void v.offsetWidth; v.style.animation = ""; renderTV(); }
+}
+$("tv3").onclick = () => openTV(!document.querySelector(".main").classList.contains("tv"));
+$("hideTv").onclick = () => openTV(false);
+
+/* ============================================================
+   Render
+   ============================================================ */
+function renderAll() {
+  const room = $("room"), amb = $("ambient").children; let total = 0;
+  KEYS.forEach((k, i) => {
+    const id = LIGHTS[k].id, s = states[id], on = isOn(id), p = pctOf(id), c = rgb(s);
+    total += on ? p : 0;
+    const wash = $("wash_" + k); wash.style.setProperty("--c", c); wash.style.setProperty("--o", on ? (0.35 + 0.65 * p / 100).toFixed(2) : 0);
+    const sp = spotEl(k); sp.classList.toggle("on", on); sp.style.setProperty("--c", c);
+    sp.querySelector(".pct").textContent = !s ? "?" : s.state === "unavailable" ? "offline" : on ? p + "%" : "off";
+    amb[i].style.setProperty("--c", on ? c : "#1a1a22"); amb[i].style.setProperty("--o", on ? p / 100 : 0);
+  });
+  $("dark").style.setProperty("--dark", (0.7 - Math.min(total, 300) / 300 * 0.6).toFixed(2));
+  dials.forEach(renderDial);
+  const n = ALL.filter(isOn).length, anyOn = n > 0;
+  const msp = document.querySelector('.spot[data-key="all"]');
+  msp.classList.toggle("on", anyOn); msp.style.setProperty("--c", anyOn ? rgb(states[ALL.find(isOn)]) : "#555");
+  $("allPct").textContent = anyOn ? `${n} of ${ALL.length} on` : "all off";
+  // TV
+  const tv = states[TV], on = tvOn();
+  $("tv3").classList.toggle("on", on);
+  const app = prettyApp(tv?.attributes?.app_id || tv?.attributes?.app_name);
+  $("tvLbl").innerHTML = on ? `<div><span></span><small>Smart TV Pro</small></div>` : "";
+  if (on) $("tvLbl").querySelector("span").textContent = app || "On";
+  renderTV();
+}
+const APP_NAMES = { "com.google.android.youtube.tv": "YouTube", "com.netflix.ninja": "Netflix", "com.google.android.tvlauncher": "Home",
+  "com.google.android.apps.tv.launcherx": "Home", "com.disney.disneyplus": "Disney+", "com.amazon.amazonvideo.livingroom": "Prime Video",
+  "com.spotify.tv.android": "Spotify", "com.imad.ambient": "Ambient" };
+const prettyApp = (a) => APP_NAMES[a] || (a ? a.split(".").pop().replace(/^\w/, (c) => c.toUpperCase()) : "");
+let volBusy = false;
+function renderTV() {
+  const s = states[TV], on = tvOn();
+  $("tvView").classList.toggle("on", on);
+  if (!s) { $("tvState").textContent = "Not found"; return; }
+  const app = prettyApp(s.attributes.app_id || s.attributes.app_name), a = s.attributes;
+  $("tvState").textContent = s.state === "unavailable" ? "Unavailable" : on ? (app ? `On · ${app}` : "On") : "Off";
+  if (!$("vol")._dragging && !volBusy && a.volume_level != null) { $("vol").style.setProperty("--v", a.volume_level); $("volVal").textContent = Math.round(a.volume_level * 100); }
+  $("muteBtn").querySelector("span").textContent = a.is_volume_muted ? "Unmute" : "Mute";
+  $("muteBtn").querySelector("use").setAttribute("href", a.is_volume_muted ? "#i-spk" : "#i-mute");
+}
+function onStateChanged(id) {
+  if (ALL.includes(id)) {
+    const sp = spotEl(keyOf(id));
+    if (sp.classList.contains("pending")) { sp.classList.remove("pending", "confirm"); void sp.offsetWidth; sp.classList.add("confirm"); setTimeout(() => sp.classList.remove("confirm"), 650); }
+    renderAll();
+  }
+  if (id === TV) { renderAll(); if (volWaiter) volWaiter(); }
+}
+
+/* ============================================================
+   TV
+   ============================================================ */
+const tvKey = (cmd) => call("remote", "send_command", TV_REMOTE, { command: cmd }).catch((e) => toast(e.message || "TV didn't respond", "err"));
+$("tvPower").onclick = () => { const on = tvOn();
+  call("media_player", on ? "turn_off" : "turn_on", TV).then(() => toast(on ? "TV off" : "TV turning on", "info")).catch((e) => toast(e.message || "TV didn't respond", "err")); };
+document.querySelectorAll("#tvView [data-key]").forEach((b) => b.addEventListener("click", () => tvKey(b.dataset.key)));
+document.querySelectorAll("#tvView [data-app]").forEach((b) => b.addEventListener("click", () =>
+  call("remote", "turn_on", TV_REMOTE, { activity: b.dataset.app }).then(() => toast(`Opening ${b.textContent.trim()}`, "info")).catch((e) => toast(e.message || "TV didn't respond", "err"))));
+$("muteBtn").onclick = () => { const m = !!states[TV]?.attributes?.is_volume_muted;
+  call("media_player", "volume_mute", TV, { is_volume_muted: !m }).then(() => toast(m ? "Sound on" : "Muted", "info")).catch(() => tvKey("VOLUME_MUTE")); };
+document.querySelectorAll(".pad .seg").forEach((b) => b.addEventListener("pointerdown", () => {
+  haptic(); const g = $("padGlow"); g.style.setProperty("--a", b.dataset.a); g.classList.add("show"); setTimeout(() => g.classList.remove("show"), 260); }));
+
+/* Volume: the TV only accepts one-step up/down presses, so the bar presses the right number of steps
+   (the first time it probes with 2 presses to learn the step size). */
+let volStep = parseFloat(store.get("tv_vol_step")) || 0.01, volLearned = !!store.get("tv_vol_step"), volTarget = null, volWaiter = null;
+const curVol = () => states[TV]?.attributes?.volume_level;
+function waitVolChange(before, ms) {
+  return new Promise((res) => { let settle; const done = () => { volWaiter = null; clearTimeout(settle); clearTimeout(to); res(curVol()); };
+    volWaiter = () => { if (curVol() !== before) { clearTimeout(settle); settle = setTimeout(done, 700); } }; const to = setTimeout(done, ms); });
+}
+async function setTvVolume(target) {
+  volTarget = target; if (volBusy) return; volBusy = true; $("vol").classList.add("busy");
+  try {
+    for (let pass = 0; pass < 5; pass++) {
+      const before = curVol(); if (before == null) break;
+      const steps = Math.round((volTarget - before) / volStep); if (steps === 0) break;
+      const n = Math.min(Math.abs(steps), volLearned ? 60 : 2);
+      await call("remote", "send_command", TV_REMOTE, { command: steps > 0 ? "VOLUME_UP" : "VOLUME_DOWN", num_repeats: n, delay_secs: 0.05 });
+      const after = await waitVolChange(before, 2500 + n * 60);
+      if (after == null || after === before) break;
+      const learned = Math.abs(after - before) / n;
+      if (learned > 0.002 && learned < 0.2) { volStep = learned; volLearned = true; store.set("tv_vol_step", String(learned)); }
+      if (!volLearned) break;
+    }
+    toast(`Volume ${Math.round((curVol() ?? volTarget) * 100)}`, "info");
+  } catch (e) { toast(e.message || "TV didn't respond", "err"); }
+  volBusy = false; $("vol").classList.remove("busy"); renderTV();
+}
+(() => { const el = $("vol"); let drag = false, v = 0;
+  const calc = (e) => { const r = el.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1); };
+  el.addEventListener("pointerdown", (e) => { drag = true; el._dragging = true; el.setPointerCapture(e.pointerId); el.classList.add("dragging"); v = calc(e); el.style.setProperty("--v", v); $("volVal").textContent = Math.round(v * 100); });
+  el.addEventListener("pointermove", (e) => { if (!drag) return; v = calc(e); el.style.setProperty("--v", v); $("volVal").textContent = Math.round(v * 100); });
+  const end = () => { if (!drag) return; drag = false; el._dragging = false; el.classList.remove("dragging"); setTvVolume(v); };
+  el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end); })();
+
+/* ============================================================
+   Clock, fullscreen, setup
+   ============================================================ */
+function tick() { const d = new Date();
+  $("time").textContent = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  $("date").textContent = d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+  const h = d.getHours(); $("hello").textContent = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; }
+tick(); setInterval(tick, 10000);
+let wakeLock;
+$("fullBtn").onclick = async () => { try {
+  if (!document.fullscreenElement) { await document.documentElement.requestFullscreen(); wakeLock = await navigator.wakeLock?.request("screen"); }
+  else { await document.exitFullscreen(); wakeLock?.release(); } } catch {} };
+$("connectBtn").onclick = () => {
+  const host = cleanHost($("host").value), token = $("token").value.trim();
+  if (!host || !token) { $("err").textContent = "Please fill in both boxes."; return; }
+  store.set("ha_host", host); store.set("ha_token", token); $("token").value = ""; authFailed = false; connect();
+};
+(() => { let t;
+  $("conn").addEventListener("pointerdown", () => { t = setTimeout(() => { store.del("ha_token"); authFailed = true; ws?.close(); showSetup(); }, 1500); });
+  ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => $("conn").addEventListener(ev, () => clearTimeout(t))); })();
+
+connect();
+</script>
+</body>
+</html>

@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>Imad's Room</title>
+<style>
+/* ============================================================
+   Imad's Room — touch dashboard (designed for 2560×1440 / 1440p)
+   ============================================================ */
+:root {
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Inter, Roboto, sans-serif;
+  --bg: #000;
+  --glass: rgba(28, 28, 32, .55);
+  --glass-2: rgba(255, 255, 255, .08);
+  --glass-3: rgba(255, 255, 255, .14);
+  --stroke: rgba(255, 255, 255, .09);
+  --text: #f5f5f7;
+  --text-2: rgba(235, 235, 245, .62);
+  --text-3: rgba(235, 235, 245, .38);
+  --on-bg: rgba(250, 250, 252, .94);
+  --on-text: #1d1d1f;
+  --on-text-2: rgba(29, 29, 31, .58);
+  --accent: #ffcc4d;
+  --blue: #0a84ff;
+  --green: #30d158;
+  --red: #ff453a;
+  --spring: cubic-bezier(.34, 1.56, .64, 1);
+  --smooth: cubic-bezier(.22, 1, .36, 1);
+  --r-xl: 2.2rem;
+  --r-lg: 1.6rem;
+  --amb1: #3a2a12; --amb2: #10233f; --amb3: #241338;
+  --amb-opacity: .9;
+}
+/* Everything is sized in rem, and 1rem follows the window size, so the whole
+   dashboard scales like one picture and always fits the screen without scrolling. */
+html { font-size: clamp(7px, min(.82vw, 1.46vh), 26px); }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg); color: var(--text); font-family: var(--font);
+  -webkit-font-smoothing: antialiased; overflow: hidden;
+  user-select: none; -webkit-user-select: none; touch-action: manipulation;
+}
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+svg { display: block; }
+
+/* ---------- ambient background ---------- */
+.ambient { position: fixed; inset: 0; z-index: 0; overflow: hidden; opacity: var(--amb-opacity); transition: opacity 1.6s var(--smooth); }
+.blob { position: absolute; width: 60vmax; height: 60vmax; border-radius: 50%; filter: blur(9vmax); opacity: .75;
+        transition: background 2s var(--smooth); }
+.blob.b1 { background: var(--amb1); left: -18vmax; top: -22vmax; animation: drift1 28s ease-in-out infinite alternate; }
+.blob.b2 { background: var(--amb2); right: -20vmax; top: -10vmax; animation: drift2 34s ease-in-out infinite alternate; }
+.blob.b3 { background: var(--amb3); left: 20vmax; bottom: -30vmax; animation: drift3 40s ease-in-out infinite alternate; }
+@keyframes drift1 { to { transform: translate(14vmax, 10vmax) scale(1.15); } }
+@keyframes drift2 { to { transform: translate(-12vmax, 14vmax) scale(.9); } }
+@keyframes drift3 { to { transform: translate(-10vmax, -12vmax) scale(1.2); } }
+.grain { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: .05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+/* ---------- layout ---------- */
+.shell { position: relative; z-index: 1; height: 100%; display: grid;
+         grid-template-rows: auto auto 1fr; gap: 1.6rem; padding: 2.4rem 2.8rem 2.6rem; }
+header { display: flex; align-items: flex-end; justify-content: space-between; gap: 2rem; }
+.greet .hello { font-size: 1.25rem; color: var(--text-2); font-weight: 500; letter-spacing: .01em; }
+.greet h1 { font-size: 3.4rem; line-height: 1.05; margin: .25rem 0 0; font-weight: 700; letter-spacing: -.03em; }
+.right { display: flex; align-items: center; gap: 1.4rem; }
+.clock { text-align: right; }
+.clock .time { font-size: 3.4rem; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1; }
+.clock .date { color: var(--text-2); font-size: 1.1rem; margin-top: .35rem; }
+.pill-status { display: flex; align-items: center; gap: .6rem; padding: .65rem 1.1rem; border-radius: 999px;
+               background: var(--glass); backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%);
+               border: 1px solid var(--stroke); font-size: 1rem; color: var(--text-2); }
+.pill-status .d { width: .65rem; height: .65rem; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 0 rgba(48,209,88,.6); }
+.pill-status.ok .d { background: var(--green); animation: pulse 2.4s infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(48,209,88,.55); } 70% { box-shadow: 0 0 0 .7rem rgba(48,209,88,0); } 100% { box-shadow: 0 0 0 0 rgba(48,209,88,0); } }
+.icon-btn { width: 3.4rem; height: 3.4rem; border-radius: 50%; display: grid; place-items: center;
+            background: var(--glass); border: 1px solid var(--stroke); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); }
+.icon-btn svg { width: 1.5rem; height: 1.5rem; }
+
+/* scenes */
+.scenes { display: flex; gap: 1rem; overflow-x: auto; scrollbar-width: none; padding: .2rem; margin: -.2rem; }
+.scenes::-webkit-scrollbar { display: none; }
+.scene { position: relative; overflow: hidden; flex: none; display: flex; align-items: center; gap: .9rem;
+         padding: 1rem 1.6rem 1rem 1.1rem; border-radius: 999px; font-size: 1.15rem; font-weight: 600;
+         background: var(--glass); border: 1px solid var(--stroke);
+         backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%);
+         transition: transform .45s var(--spring), background .4s, color .4s; }
+.scene .si { width: 2.6rem; height: 2.6rem; border-radius: 50%; display: grid; place-items: center; background: var(--glass-3); transition: background .4s; }
+.scene .si svg { width: 1.35rem; height: 1.35rem; }
+.scene.active { background: var(--on-bg); color: var(--on-text); }
+.scene.active .si { background: var(--scene-c, var(--accent)); color: #fff; }
+.scene::after { content: ""; position: absolute; inset: 0; transform: translateX(-120%);
+                background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.55) 50%, transparent 80%); }
+.scene.shine::after { animation: shine .9s var(--smooth); }
+@keyframes shine { to { transform: translateX(120%); } }
+
+/* main grid */
+.main { min-height: 0; display: grid; grid-template-columns: minmax(0, 2.25fr) minmax(0, 1fr); gap: 1.6rem; }
+.lights { min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.6rem; }
+
+/* ---------- cards ---------- */
+.card { position: relative; min-height: 0; border-radius: var(--r-xl); padding: 1.6rem;
+        background: var(--glass); border: 1px solid var(--stroke);
+        backdrop-filter: blur(40px) saturate(180%); -webkit-backdrop-filter: blur(40px) saturate(180%);
+        box-shadow: 0 1.5rem 4rem rgba(0,0,0,.35);
+        transition: background .55s var(--smooth), color .55s var(--smooth), transform .5s var(--spring), box-shadow .55s; }
+.light { display: flex; flex-direction: column; gap: 1.1rem; overflow: hidden; }
+.light.is-on { background: var(--on-bg); color: var(--on-text); box-shadow: 0 1.5rem 5rem rgba(0,0,0,.35), 0 0 6rem -1rem var(--lc-glow, transparent); }
+.light .head { display: flex; align-items: center; gap: 1rem; min-height: 3.6rem; }
+.lamp { position: relative; flex: none; width: 3.6rem; height: 3.6rem; border-radius: 50%; display: grid; place-items: center;
+        background: var(--glass-3); color: var(--text-2); transition: background .5s, color .5s, box-shadow .6s, transform .5s var(--spring); }
+.lamp svg { width: 1.7rem; height: 1.7rem; }
+.is-on .lamp { background: var(--lc, var(--accent)); color: #fff; box-shadow: 0 0 2.2rem -.2rem var(--lc, var(--accent)); }
+.lamp::after { content: ""; position: absolute; inset: -.35rem; border-radius: 50%; border: .18rem solid transparent; }
+.pending .lamp::after { border-top-color: currentColor; border-right-color: currentColor; animation: spin .8s linear infinite; opacity: .55; }
+.light.is-on.pending .lamp::after { border-top-color: var(--on-text); border-right-color: var(--on-text); }
+@keyframes spin { to { transform: rotate(360deg); } }
+.confirm .lamp { animation: pop .6s var(--spring); }
+@keyframes pop { 40% { transform: scale(1.18); } }
+.shake { animation: shake .5s; }
+@keyframes shake { 20%,60% { transform: translateX(-.5rem); } 40%,80% { transform: translateX(.5rem); } }
+.title { min-width: 0; flex: 1; }
+.title .s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; }
+.title .n { font-size: 1.3rem; font-weight: 650; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.title .s { font-size: 1rem; color: var(--text-2); margin-top: .15rem; transition: color .5s; }
+.is-on .title .s { color: var(--on-text-2); }
+.big { font-size: 3.6rem; font-weight: 700; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.big small { font-size: 1.6rem; font-weight: 600; opacity: .55; margin-left: .1rem; }
+.off-label { color: var(--text-3); }
+
+/* vertical pill slider (Control Center style) */
+.vpill { position: relative; flex: 1; min-height: 8rem; border-radius: var(--r-lg); overflow: hidden; touch-action: none;
+         background: rgba(120, 120, 128, .22); cursor: grab; transition: transform .45s var(--spring); }
+.is-on .vpill { background: rgba(0, 0, 0, .07); }
+.vpill .fill { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--v, 0) * 100%);
+               background: linear-gradient(to top, var(--lc, #fff), color-mix(in srgb, var(--lc, #fff) 55%, #fff));
+               transition: height .5s var(--smooth); }
+.vpill.dragging { transform: scale(1.025); cursor: grabbing; }
+.vpill.dragging .fill { transition: none; }
+.vpill .ico { position: absolute; left: 50%; bottom: 1.2rem; transform: translateX(-50%); width: 2rem; height: 2rem; color: rgba(255,255,255,.85); mix-blend-mode: difference; pointer-events: none; }
+.vpill .ico svg { width: 100%; height: 100%; }
+.vpill .ticks { position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), rgba(255,255,255,.08) calc(25% - 1px) 25%); }
+
+/* horizontal temp slider */
+.hpill { position: relative; height: 3rem; border-radius: 999px; touch-action: none; cursor: grab;
+         background: linear-gradient(90deg, #ffb347, #ffe7c2 45%, #f4f8ff 70%, #bcd7ff); box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); }
+.hpill .knob { position: absolute; top: 50%; left: calc(var(--v, .5) * (100% - 2.6rem) + 1.3rem); width: 2.6rem; height: 2.6rem;
+               transform: translate(-50%, -50%); border-radius: 50%; background: #fff; box-shadow: 0 .3rem 1rem rgba(0,0,0,.3);
+               transition: left .45s var(--smooth), transform .35s var(--spring); }
+.hpill.dragging .knob { transition: none; transform: translate(-50%, -50%) scale(1.15); }
+.sect { font-size: .9rem; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); margin-bottom: .6rem; }
+.is-on .sect { color: var(--on-text-2); }
+.chips { display: grid; grid-template-columns: repeat(9, 1fr); gap: .45rem; }
+.chip { aspect-ratio: 1; border-radius: 50%; position: relative; transition: transform .4s var(--spring); box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+.chip.sel::after { content: ""; position: absolute; inset: -.3rem; border-radius: 50%; border: .18rem solid currentColor; opacity: .7; animation: popin .4s var(--spring); }
+@keyframes popin { from { transform: scale(.6); opacity: 0; } }
+.light .ctl { display: flex; flex-direction: column; gap: 1rem; transition: opacity .5s; }
+
+/* master card */
+.master { background: linear-gradient(160deg, rgba(255,204,77,.22), rgba(28,28,32,.55) 45%); }
+.master.is-on { background: var(--on-bg); }
+.master .count { display: inline-flex; gap: .3rem; margin-top: .2rem; }
+.master .count i { width: .55rem; height: .55rem; border-radius: 50%; background: var(--text-3); transition: background .4s, transform .4s var(--spring); }
+.master .count i.on { background: var(--accent); transform: scale(1.2); }
+.master.is-on .count i { background: rgba(0,0,0,.18); }
+.master.is-on .count i.on { background: #ff9f0a; }
+.bigrow { display: flex; align-items: center; }
+.bigrow .bigtoggle { align-self: center; }
+.bigtoggle { margin-left: auto; width: 4.6rem; height: 2.8rem; border-radius: 999px; background: rgba(120,120,128,.32); position: relative; flex: none;
+             transition: background .4s; }
+.bigtoggle::after { content: ""; position: absolute; top: .25rem; left: .25rem; width: 2.3rem; height: 2.3rem; border-radius: 50%; background: #fff;
+                    box-shadow: 0 .2rem .6rem rgba(0,0,0,.3); transition: transform .5s var(--spring); }
+.bigtoggle.on { background: var(--green); }
+.bigtoggle.on::after { transform: translateX(1.8rem); }
+
+/* ---------- TV ---------- */
+.tv { display: flex; flex-direction: column; gap: 1.4rem; min-height: 0; overflow: hidden; }
+.tv.is-on { box-shadow: 0 1.5rem 4rem rgba(0,0,0,.35), 0 0 7rem -2rem rgba(10,132,255,.55); }
+.tv .head { display: flex; align-items: center; gap: 1rem; }
+.tvicon { width: 3.6rem; height: 3.6rem; border-radius: 1.1rem; display: grid; place-items: center; background: var(--glass-3); flex: none; transition: background .5s, box-shadow .5s; }
+.tvicon svg { width: 1.8rem; height: 1.8rem; }
+.tv.is-on .tvicon { background: var(--blue); box-shadow: 0 0 2rem -.2rem var(--blue); }
+.power { margin-left: auto; width: 3.6rem; height: 3.6rem; border-radius: 50%; display: grid; place-items: center; flex: none;
+         background: var(--glass-3); color: var(--text-2); transition: background .4s, color .4s, transform .45s var(--spring), box-shadow .4s; }
+.power svg { width: 1.6rem; height: 1.6rem; }
+.tv.is-on .power { background: var(--red); color: #fff; box-shadow: 0 0 1.8rem -.3rem var(--red); }
+.nowplaying { display: flex; align-items: center; gap: .8rem; padding: 1rem 1.2rem; border-radius: 1.3rem; background: var(--glass-2); font-size: 1.05rem; color: var(--text-2); }
+.nowplaying b { color: var(--text); font-weight: 600; }
+.eq { display: flex; gap: .2rem; align-items: flex-end; height: 1.2rem; }
+.eq i { width: .25rem; background: var(--blue); border-radius: 1px; height: 30%; }
+.tv.is-on .eq i { animation: eq 1s ease-in-out infinite; }
+.eq i:nth-child(2) { animation-delay: -.3s !important; } .eq i:nth-child(3) { animation-delay: -.6s !important; } .eq i:nth-child(4) { animation-delay: -.15s !important; }
+@keyframes eq { 50% { height: 100%; } }
+
+/* click pad */
+.padwrap { flex: 1; min-height: 0; display: grid; place-items: center; }
+.pad { position: relative; width: min(100%, 21rem, 38vh); aspect-ratio: 1; border-radius: 50%;
+       background: radial-gradient(circle at 50% 40%, rgba(255,255,255,.14), rgba(255,255,255,.05));
+       box-shadow: inset 0 0 0 1px var(--stroke), 0 1rem 3rem rgba(0,0,0,.4); }
+.pad .seg { position: absolute; display: grid; place-items: center; color: var(--text-2); border-radius: 50%; width: 30%; height: 30%; transition: color .2s, transform .35s var(--spring); }
+.pad .seg svg { width: 38%; height: 38%; }
+.pad .up { top: 3%; left: 35%; } .pad .down { bottom: 3%; left: 35%; } .pad .left { left: 3%; top: 35%; } .pad .right { right: 3%; top: 35%; }
+.pad .ok { position: absolute; inset: 31%; border-radius: 50%; background: rgba(255,255,255,.16); font-weight: 700; font-size: 1.3rem; letter-spacing: .04em;
+           box-shadow: 0 .6rem 1.6rem rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.2); transition: transform .35s var(--spring), background .25s; }
+.pad .ok:active { transform: scale(.92); background: rgba(255,255,255,.28); }
+.pad .seg:active { color: #fff; transform: scale(.85); }
+.pad .glow { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity .35s;
+             background: conic-gradient(from calc(var(--a, 0) * 1deg - 45deg), rgba(10,132,255,.55) 0 90deg, transparent 90deg);
+             -webkit-mask: radial-gradient(circle, transparent 47%, #000 48%); mask: radial-gradient(circle, transparent 47%, #000 48%); }
+.pad .glow.show { opacity: 1; transition: opacity .05s; }
+.row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; }
+.rbtn { height: 3.8rem; border-radius: 1.2rem; display: flex; align-items: center; justify-content: center; gap: .6rem; font-weight: 600; font-size: 1.05rem;
+        background: var(--glass-2); transition: transform .4s var(--spring), background .25s; }
+.rbtn svg { width: 1.4rem; height: 1.4rem; }
+.rbtn:active { background: var(--glass-3); }
+.vol { position: relative; height: 4rem; border-radius: 1.3rem; overflow: hidden; background: rgba(120,120,128,.24); touch-action: none; cursor: grab; transition: transform .45s var(--spring); }
+.vol .fill { position: absolute; inset: 0 auto 0 0; width: calc(var(--v, 0) * 100%); background: linear-gradient(90deg, #e9eef8, #fff); transition: width .5s var(--smooth); }
+.vol.dragging { transform: scale(1.02); }
+.vol.dragging .fill { transition: none; }
+.vol .vl { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 1.3rem; pointer-events: none; mix-blend-mode: difference; color: #fff; font-weight: 650; font-variant-numeric: tabular-nums; font-size: 1.1rem; }
+.vol .vl svg { width: 1.5rem; height: 1.5rem; }
+.vol.busy::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(10,132,255,.25), transparent); animation: sweep 1s linear infinite; }
+@keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.apps { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; }
+.app { height: 4.2rem; border-radius: 1.2rem; font-weight: 700; font-size: 1.1rem; display: flex; align-items: center; justify-content: center; gap: .55rem;
+       transition: transform .4s var(--spring), filter .25s; }
+.app svg { width: 1.5rem; height: 1.5rem; }
+.app.yt { background: #ff0033; color: #fff; } .app.nf { background: #0b0b0b; color: #e50914; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+.app.home { background: var(--glass-2); }
+.app:active { filter: brightness(1.2); }
+.tv:not(.is-on) .tvctl { opacity: .38; pointer-events: none; transition: opacity .5s; }
+.tvctl { display: flex; flex-direction: column; gap: 1.1rem; flex: 1; min-height: 0; transition: opacity .5s; }
+
+/* ---------- press feedback ---------- */
+.tap { position: relative; overflow: hidden; }
+.tap:active { transform: scale(.955); }
+.ripple { position: absolute; border-radius: 50%; pointer-events: none; transform: translate(-50%, -50%) scale(0);
+          background: currentColor; opacity: .18; animation: ripple .7s var(--smooth) forwards; }
+@keyframes ripple { to { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+
+/* ---------- toast ---------- */
+.toasts { position: fixed; left: 50%; bottom: 2.2rem; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; align-items: center; gap: .7rem; pointer-events: none; }
+.toast { display: flex; align-items: center; gap: .8rem; padding: .9rem 1.5rem .9rem .9rem; border-radius: 999px; font-size: 1.1rem; font-weight: 600;
+         background: rgba(44,44,48,.78); backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%);
+         border: 1px solid var(--stroke); box-shadow: 0 1rem 3rem rgba(0,0,0,.45);
+         animation: tin .55s var(--spring) both; }
+.toast.out { animation: tout .4s var(--smooth) both; }
+.toast .ti { width: 2.2rem; height: 2.2rem; border-radius: 50%; display: grid; place-items: center; background: var(--tc, var(--green)); color: #fff; }
+.toast .ti svg { width: 1.2rem; height: 1.2rem; }
+@keyframes tin { from { transform: translateY(2rem) scale(.85); opacity: 0; } }
+@keyframes tout { to { transform: translateY(1rem) scale(.9); opacity: 0; } }
+
+/* ---------- entry animation ---------- */
+.enter { animation: rise .9s var(--smooth) both; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(2.2rem) scale(.97); } }
+
+/* ---------- setup ---------- */
+.setup { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 2rem; }
+.setup .card { width: min(40rem, 100%); padding: 2.4rem; }
+.setup h2 { font-size: 2rem; margin: 0 0 .4rem; letter-spacing: -.02em; }
+.setup p, .setup li { color: var(--text-2); font-size: 1.05rem; line-height: 1.5; }
+.setup ol { padding-left: 1.3rem; margin: 1rem 0 1.4rem; }
+.setup label { display: block; font-size: .95rem; color: var(--text-2); margin-bottom: .4rem; }
+.setup input { width: 100%; font: inherit; font-size: 1.1rem; color: var(--text); background: var(--glass-2); border: 1px solid var(--stroke);
+               border-radius: 1rem; padding: 1rem 1.1rem; margin-bottom: 1.1rem; outline: none; user-select: text; -webkit-user-select: text; }
+.setup input:focus { border-color: var(--blue); box-shadow: 0 0 0 .25rem rgba(10,132,255,.25); }
+.cta { width: 100%; height: 3.8rem; border-radius: 1.1rem; background: var(--blue); color: #fff; font-weight: 650; font-size: 1.15rem; transition: transform .4s var(--spring); }
+.err { color: var(--red); min-height: 1.5rem; font-size: 1rem; margin-bottom: .6rem; }
+.hidden { display: none !important; }
+.linkbtn { color: var(--text-3); font-size: .95rem; padding: .4rem .6rem; border-radius: .6rem; }
+
+/* ---------- smaller screens ---------- */
+/* Only portrait screens and phones switch to a scrolling, stacked layout */
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  html { font-size: clamp(11px, 1.6vw, 18px); }
+  body { overflow: auto; }
+  .shell { height: auto; min-height: 100%; }
+  .main { grid-template-columns: 1fr; }
+  .lights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .light { min-height: 34rem; }
+  .tv { min-height: 44rem; }
+}
+@media (max-width: 640px) {
+  html { font-size: 13px; }
+  .shell { padding: 1.4rem 1.2rem 2rem; }
+  .lights { grid-template-columns: 1fr; }
+  .greet h1, .clock .time { font-size: 2.4rem; }
+  .clock .date { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+</style>
+</head>
+<body>
+<div class="ambient"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+<div class="grain"></div>
+
+<!-- SVG icons -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a7 7 0 0 0-4.2 12.6c.7.5 1.2 1.3 1.2 2.2V18h6v-1.2c0-.9.5-1.7 1.2-2.2A7 7 0 0 0 12 2Zm-3 18v.5A1.5 1.5 0 0 0 10.5 22h3a1.5 1.5 0 0 0 1.5-1.5V20H9Z"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path fill="currentColor" d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a.6.6 0 0 0-.8-.7A9.5 9.5 0 1 0 21.2 15.4a.6.6 0 0 0-.7-.8Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2" fill="currentColor" stroke="none"/><path d="M12 2v2.2M12 19.8V22M2 12h2.2M19.8 12H22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></g></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><path fill="currentColor" d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm0 2v2h2V6H5Zm12 0v2h2V6h-2ZM5 11v2h2v-2H5Zm12 0v2h2v-2h-2ZM5 16v2h2v-2H5Zm12 0v2h2v-2h-2ZM9 7v10h6V7H9Z"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2l1.8 5.6L19.5 9.5l-5.7 1.9L12 17l-1.8-5.6L4.5 9.5l5.7-1.9L12 2Zm6.5 11 .9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9.9-2.6ZM5.5 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7.7-2Z"/></symbol>
+    <symbol id="i-bright" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="3" r="1.3"/><circle cx="12" cy="21" r="1.3"/><circle cx="3" cy="12" r="1.3"/><circle cx="21" cy="12" r="1.3"/><circle cx="5.6" cy="5.6" r="1.3"/><circle cx="18.4" cy="18.4" r="1.3"/><circle cx="5.6" cy="18.4" r="1.3"/><circle cx="18.4" cy="5.6" r="1.3"/></g></symbol>
+    <symbol id="i-tv" viewBox="0 0 24 24"><path fill="currentColor" d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-6v1.5h3a1 1 0 1 1 0 2H7a1 1 0 1 1 0-2h3V18H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M6 15l6-6 6 6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3.2 2.8 11a1 1 0 0 0 1.3 1.5L5 11.8V19a2 2 0 0 0 2 2h3v-5h4v5h3a2 2 0 0 0 2-2v-7.2l.9.7A1 1 0 0 0 21.2 11L12 3.2Z"/></symbol>
+    <symbol id="i-playpause" viewBox="0 0 24 24"><path fill="currentColor" d="M3 5.5v13a1 1 0 0 0 1.5.9l9.5-6.5a1 1 0 0 0 0-1.7L4.5 4.6A1 1 0 0 0 3 5.5ZM16 5h2v14h-2zM20 5h2v14h-2z"/></symbol>
+    <symbol id="i-spk" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3V9Z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.5 9a4 4 0 0 1 0 6"/></symbol>
+    <symbol id="i-spk2" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3V9Z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.5 9a4 4 0 0 1 0 6M18.5 6a8 8 0 0 1 0 12"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3V9Z"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="m16 9 5 6m0-6-5 6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="i-yt" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.5v13l11-6.5-11-6.5Z"/></symbol>
+  </defs>
+</svg>
+
+<div class="shell hidden" id="app">
+  <header>
+    <div class="greet enter" style="--i:0">
+      <div class="hello" id="hello">Good evening</div>
+      <h1>Imad's Room</h1>
+    </div>
+    <div class="right enter" style="--i:1">
+      <div class="pill-status" id="conn"><span class="d"></span><span id="connText">Connecting…</span></div>
+      <button class="icon-btn tap" id="fullBtn" aria-label="Full screen"><svg><use href="#i-full"/></svg></button>
+      <div class="clock"><div class="time" id="time">--:--</div><div class="date" id="date"></div></div>
+    </div>
+  </header>
+
+  <nav class="scenes enter" style="--i:2" id="scenes"></nav>
+
+  <div class="main">
+    <section class="lights" id="lights"></section>
+
+    <section class="card tv enter" style="--i:7" id="tv">
+      <div class="head">
+        <div class="tvicon"><svg><use href="#i-tv"/></svg></div>
+        <div class="title"><div class="n">Smart TV Pro</div><div class="s" id="tvState">–</div></div>
+        <button class="power tap" id="tvPower" aria-label="TV power"><svg><use href="#i-power"/></svg></button>
+      </div>
+      <div class="nowplaying"><div class="eq"><i></i><i></i><i></i><i></i></div><span id="tvApp">Nothing playing</span></div>
+      <div class="tvctl">
+        <div class="padwrap">
+          <div class="pad" id="pad">
+            <div class="glow" id="padGlow"></div>
+            <button class="seg up" data-key="DPAD_UP" data-a="0" aria-label="Up"><svg><use href="#i-up"/></svg></button>
+            <button class="seg right" data-key="DPAD_RIGHT" data-a="90" aria-label="Right"><svg style="transform:rotate(90deg)"><use href="#i-up"/></svg></button>
+            <button class="seg down" data-key="DPAD_DOWN" data-a="180" aria-label="Down"><svg style="transform:rotate(180deg)"><use href="#i-up"/></svg></button>
+            <button class="seg left" data-key="DPAD_LEFT" data-a="270" aria-label="Left"><svg style="transform:rotate(270deg)"><use href="#i-up"/></svg></button>
+            <button class="ok" data-key="DPAD_CENTER">OK</button>
+          </div>
+        </div>
+        <div class="row3">
+          <button class="rbtn tap" data-key="BACK"><svg><use href="#i-back"/></svg>Back</button>
+          <button class="rbtn tap" data-key="MEDIA_PLAY_PAUSE"><svg><use href="#i-playpause"/></svg>Play</button>
+          <button class="rbtn tap" id="muteBtn"><svg><use href="#i-mute"/></svg><span>Mute</span></button>
+        </div>
+        <div class="vol" id="vol">
+          <div class="fill"></div>
+          <div class="vl"><svg><use href="#i-spk2"/></svg><span id="volVal">–</span></div>
+        </div>
+        <div class="apps">
+          <button class="app yt tap" data-app="https://www.youtube.com"><svg><use href="#i-yt"/></svg>YouTube</button>
+          <button class="app nf tap" data-app="https://www.netflix.com/title">NETFLIX</button>
+          <button class="app home tap" data-key="HOME"><svg><use href="#i-home"/></svg>Home</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- First-time setup -->
+<div class="setup hidden" id="setup">
+  <div class="card enter">
+    <h2>Connect to Home Assistant</h2>
+    <p>Only needed once on this screen. The key stays in this browser.</p>
+    <ol>
+      <li>In Home Assistant, click your <b>name</b> (bottom-left) → <b>Security</b>.</li>
+      <li>Under <b>Long-lived access tokens</b>, click <b>Create token</b> and copy it.</li>
+      <li>Paste it below and tap <b>Connect</b>.</li>
+    </ol>
+    <label for="host">Home Assistant address</label>
+    <input id="host" value="192.168.1.138" placeholder="https://xxxx.ui.nabu.casa" autocomplete="off" spellcheck="false" autocapitalize="off">
+    <p style="margin:-.6rem 0 1rem;font-size:.9rem">At home you can use <b>192.168.1.138</b>. To use it from anywhere, paste your Home Assistant Cloud address (Settings → Home Assistant Cloud → Remote control).</p>
+    <label for="token">Access token</label>
+    <input id="token" type="password" placeholder="Paste the token here" autocomplete="off">
+    <div class="err" id="err"></div>
+    <button class="cta tap" id="connectBtn">Connect</button>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+"use strict";
+/* ============================================================
+   Devices (Home Assistant entity IDs)
+   ============================================================ */
+const LIGHTS = [
+  { id: "light.imads_room_imads_left_bulb",  label: "Left Bulb",     brand: "Philips Hue" },
+  { id: "light.imads_room_imads_right_bulb", label: "Right Bulb",    brand: "Philips Hue" },
+  { id: "light.imads_room_tplink_light",     label: "TP-Link Light", brand: "TP-Link" },
+];
+const TV = "media_player.imads_room_smart_tv_pro";
+const TV_REMOTE = "remote.imads_room_smart_tv_pro";
+const ALL = LIGHTS.map((l) => l.id);
+
+const CHIPS = [ // [name, css colour, service data]
+  ["Candle", "#ffae52", { color_temp_kelvin: 2700 }],
+  ["Daylight", "#fff3e0", { color_temp_kelvin: 4000 }],
+  ["Cool", "#dde9ff", { color_temp_kelvin: 6000 }],
+  ["Red", "#ff3b30", { hs_color: [2, 95] }],
+  ["Orange", "#ff9500", { hs_color: [32, 100] }],
+  ["Green", "#34c759", { hs_color: [130, 85] }],
+  ["Blue", "#0a84ff", { hs_color: [215, 95] }],
+  ["Purple", "#bf5af2", { hs_color: [285, 75] }],
+  ["Pink", "#ff375f", { hs_color: [345, 80] }],
+];
+const SCENES = [
+  { key: "on",     name: "All On",  icon: "bulb",   c: "#ff9f0a", run: () => lightCall(ALL, "turn_on"), msg: "All lights on" },
+  { key: "off",    name: "All Off", icon: "power",  c: "#636366", run: () => lightCall(ALL, "turn_off"), msg: "All lights off" },
+  { key: "relax",  name: "Relax",   icon: "moon",   c: "#ff9f0a", run: () => lightCall(ALL, "turn_on", { brightness_pct: 40, color_temp_kelvin: 2700 }), msg: "Relax scene" },
+  { key: "bright", name: "Bright",  icon: "bright", c: "#ffcc00", run: () => lightCall(ALL, "turn_on", { brightness_pct: 100, color_temp_kelvin: 4500 }), msg: "Bright scene" },
+  { key: "movie",  name: "Movie",   icon: "film",   c: "#5e5ce6", run: () => lightCall(ALL, "turn_on", { brightness_pct: 12, color_temp_kelvin: 2700 }), msg: "Movie scene" },
+  { key: "party",  name: "Party",   icon: "spark",  c: "#ff375f", run: () => LIGHTS.forEach((l, i) => lightCall([l.id], "turn_on", { brightness_pct: 100, hs_color: [[285, 80], [200, 90], [340, 85]][i % 3] })), msg: "Party scene" },
+];
+
+/* ============================================================
+   Helpers
+   ============================================================ */
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const haptic = (ms = 8) => { try { navigator.vibrate && navigator.vibrate(ms); } catch {} };
+const cssId = (id) => id.replace(/\W/g, "_");
+const rgbOf = (s) => {
+  const a = s?.attributes || {};
+  if (a.rgb_color) return `rgb(${a.rgb_color.join(",")})`;
+  return "#ffb85c";
+};
+
+function toast(text, kind = "ok") {
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.style.setProperty("--tc", kind === "ok" ? "var(--green)" : kind === "err" ? "var(--red)" : "var(--blue)");
+  el.innerHTML = `<span class="ti"><svg><use href="#i-${kind === "err" ? "x" : "check"}"/></svg></span><span></span>`;
+  el.lastChild.textContent = text;
+  const box = $("toasts");
+  box.appendChild(el);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 400); }, 2200);
+}
+
+// ripple on every .tap element
+document.addEventListener("pointerdown", (e) => {
+  const t = e.target.closest(".tap, .scene, .chip, .seg, .ok");
+  if (!t) return;
+  haptic();
+  const r = t.getBoundingClientRect();
+  const size = Math.max(r.width, r.height) * 2.2;
+  const rp = document.createElement("span");
+  rp.className = "ripple";
+  rp.style.cssText = `width:${size}px;height:${size}px;left:${e.clientX - r.left}px;top:${e.clientY - r.top}px`;
+  if (getComputedStyle(t).position === "static") t.style.position = "relative";
+  t.style.overflow = "hidden";
+  t.appendChild(rp);
+  setTimeout(() => rp.remove(), 700);
+});
+document.addEventListener("contextmenu", (e) => e.preventDefault());
+
+// animated number
+function tweenNumber(el, to) {
+  const from = +el.dataset.v || 0;
+  if (from === to) { el.firstChild.nodeValue = to; return; }
+  el.dataset.v = to;
+  const t0 = performance.now(), d = 450;
+  cancelAnimationFrame(el._raf);
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - k, 3);
+    el.firstChild.nodeValue = Math.round(from + (to - from) * e);
+    if (k < 1) el._raf = requestAnimationFrame(step);
+  };
+  el._raf = requestAnimationFrame(step);
+}
+
+// generic touch slider (vertical or horizontal)
+function makeSlider(el, { vertical = false, onInput, onCommit, live = 0 }) {
+  let drag = false, lastSend = 0, v = 0;
+  const calc = (e) => {
+    const r = el.getBoundingClientRect();
+    return vertical ? clamp(1 - (e.clientY - r.top) / r.height, 0, 1) : clamp((e.clientX - r.left) / r.width, 0, 1);
+  };
+  el.addEventListener("pointerdown", (e) => {
+    drag = true; el.setPointerCapture(e.pointerId); el.classList.add("dragging"); el._dragging = true;
+    v = calc(e); el.style.setProperty("--v", v); onInput && onInput(v); haptic(6);
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    v = calc(e); el.style.setProperty("--v", v); onInput && onInput(v);
+    if (live && performance.now() - lastSend > live) { lastSend = performance.now(); onCommit(v, true); }
+  });
+  const end = () => {
+    if (!drag) return;
+    drag = false; el.classList.remove("dragging"); el._dragging = false; haptic(10);
+    onCommit(v, false);
+  };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", end);
+}
+
+/* ============================================================
+   Home Assistant connection (WebSocket API)
+   ============================================================ */
+let ws, msgId = 1, states = {}, authFailed = false, reconnectTimer;
+const waiters = {};
+
+function setConn(ok, text) { $("conn").classList.toggle("ok", ok); $("connText").textContent = text; }
+/* Home Assistant address: "192.168.1.138" (home Wi-Fi) or "https://xxxx.ui.nabu.casa" (anywhere) */
+const ON_HA = (location.protocol === "http:" || location.protocol === "https:") && location.pathname.startsWith("/local/");
+const DEFAULT_HOST = ON_HA ? location.origin : location.protocol === "https:" ? "" : "192.168.1.138";
+function cleanHost(raw) { const m = String(raw || "").trim().match(/^(https?:\/\/)?([^\/\s?#]+)/i); return m ? (m[1] || "").toLowerCase() + m[2] : ""; }
+function wsUrl(host) {
+  if (/^https:\/\//i.test(host)) return "wss://" + host.slice(8) + "/api/websocket";
+  if (/^http:\/\//i.test(host))  return "ws://" + host.slice(7) + "/api/websocket";
+  return (location.protocol === "https:" ? "wss://" : "ws://") + host + "/api/websocket";
+}
+function showSetup(msg = "") {
+  $("setup").classList.remove("hidden"); $("app").classList.add("hidden");
+  $("host").value = store.get("ha_host") || DEFAULT_HOST; $("err").textContent = msg;
+}
+function showApp() { $("setup").classList.add("hidden"); $("app").classList.remove("hidden"); }
+
+function connect() {
+  const host = store.get("ha_host") || (ON_HA ? location.origin : null), token = store.get("ha_token");
+  if (!host || !token) return showSetup();
+  clearTimeout(reconnectTimer);
+  setConn(false, "Connecting…");
+  try { ws = new WebSocket(wsUrl(host)); } catch { return showSetup("That address doesn't look right."); }
+  let opened = false;
+  ws.onmessage = (ev) => {
+    const m = JSON.parse(ev.data);
+    if (m.type === "auth_required") ws.send(JSON.stringify({ type: "auth", access_token: token }));
+    else if (m.type === "auth_invalid") { authFailed = true; ws.close(); store.del("ha_token"); showSetup("Home Assistant didn't accept that token. Please create a new one."); }
+    else if (m.type === "auth_ok") {
+      opened = true; authFailed = false; showApp(); setConn(true, "Connected");
+      send({ type: "get_states" }).then((res) => { res.forEach((s) => (states[s.entity_id] = s)); renderAll(); });
+      send({ type: "subscribe_events", event_type: "state_changed" });
+    } else if (m.type === "result" && waiters[m.id]) {
+      const w = waiters[m.id]; delete waiters[m.id];
+      m.success ? w.ok(m.result) : w.err(m.error || {});
+    } else if (m.type === "event" && m.event?.data?.new_state) {
+      const s = m.event.data.new_state; states[s.entity_id] = s; onStateChanged(s.entity_id);
+    }
+  };
+  ws.onclose = () => { setConn(false, "Reconnecting…"); if (!authFailed) reconnectTimer = setTimeout(connect, 3000); };
+  ws.onerror = () => { if (!opened && $("app").classList.contains("hidden")) showSetup("Can't reach Home Assistant at that address. Is the Mac with UTM running, and is the address right?"); };
+}
+function send(obj) {
+  return new Promise((ok, err) => {
+    if (!ws || ws.readyState !== 1) return err({ message: "Not connected" });
+    const id = msgId++; waiters[id] = { ok, err };
+    ws.send(JSON.stringify({ id, ...obj }));
+    setTimeout(() => { if (waiters[id]) { delete waiters[id]; err({ message: "No answer from Home Assistant" }); } }, 10000);
+  });
+}
+function call(domain, service, entity_id, data = {}) {
+  return send({ type: "call_service", domain, service, service_data: data, target: { entity_id } });
+}
+
+/* ---------- pending / confirm feedback ---------- */
+const pendingTimers = {};
+function markPending(ids) {
+  ids.forEach((id) => {
+    const card = document.getElementById("card_" + cssId(id)); if (!card) return;
+    card.classList.add("pending");
+    clearTimeout(pendingTimers[id]);
+    pendingTimers[id] = setTimeout(() => card.classList.remove("pending"), 6000);
+  });
+  if (ids.length > 1) $("card_master").classList.add("pending");
+}
+function confirmCard(card) {
+  if (!card || !card.classList.contains("pending")) return;
+  card.classList.remove("pending", "confirm"); void card.offsetWidth; card.classList.add("confirm");
+  setTimeout(() => card.classList.remove("confirm"), 650);
+}
+function failCard(ids, e) {
+  ids.forEach((id) => { const c = document.getElementById("card_" + cssId(id)); if (c) { c.classList.remove("pending"); c.classList.remove("shake"); void c.offsetWidth; c.classList.add("shake"); } });
+  $("card_master").classList.remove("pending");
+  toast(e?.message || "That didn't work", "err");
+}
+
+function lightCall(ids, service, data = {}) {
+  markPending(ids);
+  // optimistic UI
+  ids.forEach((id) => {
+    const s = states[id]; if (!s) return;
+    const a = { ...s.attributes };
+    if (data.brightness_pct != null) a.brightness = Math.round(data.brightness_pct * 2.55);
+    states[id] = { ...s, state: service === "turn_off" ? "off" : service === "turn_on" ? "on" : s.state === "on" ? "off" : "on", attributes: a };
+  });
+  renderLights();
+  return call("light", service, ids, data).catch((e) => { failCard(ids, e); });
+}
+
+/* ============================================================
+   Build UI
+   ============================================================ */
+function lightCardHTML(title, icon) {
+  return `
+    <div class="head">
+      <button class="lamp tap" aria-label="Toggle"><svg><use href="#i-${icon}"/></svg></button>
+      <div class="title"><div class="n"></div><div class="s">–</div></div>
+    </div>
+    <div class="big"><span class="num" data-v="0">0</span><small>%</small></div>
+    <div class="vpill"><div class="ticks"></div><div class="fill"></div><div class="ico"><svg><use href="#i-sun"/></svg></div></div>
+    <div class="ctl">
+      <div><div class="sect">Warm · Cool</div><div class="hpill"><div class="knob"></div></div></div>
+      <div><div class="sect">Colour</div><div class="chips"></div></div>
+    </div>`;
+}
+function buildChips(card, ids) {
+  const box = card.querySelector(".chips");
+  CHIPS.forEach(([name, css, data], i) => {
+    const b = document.createElement("button");
+    b.className = "chip"; b.title = name; b.style.background = css; b.dataset.i = i;
+    b.onclick = () => {
+      box.querySelectorAll(".chip").forEach((c) => c.classList.remove("sel")); b.classList.add("sel");
+      lightCall(ids, "turn_on", data);
+      if (ids.length > 1) toast(`All lights · ${name}`);
+    };
+    box.appendChild(b);
+  });
+}
+function wireCard(card, ids, isMaster) {
+  card.querySelector(".lamp").onclick = () => {
+    const anyOn = ids.some((id) => states[id]?.state === "on");
+    lightCall(ids, anyOn ? "turn_off" : "turn_on");
+    if (isMaster) toast(anyOn ? "All lights off" : "All lights on");
+  };
+  const num = card.querySelector(".num");
+  makeSlider(card.querySelector(".vpill"), {
+    vertical: true, live: 450,
+    onInput: (v) => { const p = Math.round(v * 100); num.dataset.v = p; num.firstChild.nodeValue = p; card.classList.toggle("is-on", p > 0); },
+    onCommit: (v, isLive) => {
+      const p = Math.round(v * 100);
+      if (p <= 0) lightCall(ids, "turn_off"); else lightCall(ids, "turn_on", { brightness_pct: p });
+      if (!isLive && isMaster) toast(p <= 0 ? "All lights off" : `All lights · ${p}%`);
+    },
+  });
+  makeSlider(card.querySelector(".hpill"), {
+    onInput: () => {},
+    onCommit: (v) => {
+      // use the narrowest common range so every bulb accepts it
+      const lo = Math.max(...ids.map((id) => states[id]?.attributes?.min_color_temp_kelvin || 2500));
+      const hi = Math.min(...ids.map((id) => states[id]?.attributes?.max_color_temp_kelvin || 6500));
+      const k = Math.round((lo + v * (hi - lo)) / 50) * 50;
+      card.querySelectorAll(".chip").forEach((c) => c.classList.remove("sel"));
+      lightCall(ids, "turn_on", { color_temp_kelvin: k });
+      if (isMaster) toast(`All lights · ${k} K`);
+    },
+  });
+  buildChips(card, ids);
+}
+
+function buildLights() {
+  const wrap = $("lights");
+  // master card
+  const m = document.createElement("article");
+  m.className = "card light master enter"; m.id = "card_master"; m.style.setProperty("--i", 3);
+  m.innerHTML = lightCardHTML("All Lights", "bulb");
+  m.querySelector(".n").textContent = "All Lights";
+  const tog = document.createElement("button"); tog.className = "bigtoggle"; tog.setAttribute("aria-label", "All lights on/off");
+  tog.onclick = () => { const anyOn = ALL.some((id) => states[id]?.state === "on"); lightCall(ALL, anyOn ? "turn_off" : "turn_on"); toast(anyOn ? "All lights off" : "All lights on"); };
+  const bigRow = m.querySelector(".big");
+  bigRow.classList.add("bigrow"); bigRow.appendChild(tog);
+  m.querySelector(".s").innerHTML = `<span class="count">${ALL.map(() => "<i></i>").join("")}</span>`;
+  wrap.appendChild(m);
+  wireCard(m, ALL, true);
+  // single lights
+  LIGHTS.forEach((l, i) => {
+    const c = document.createElement("article");
+    c.className = "card light enter"; c.id = "card_" + cssId(l.id); c.style.setProperty("--i", 4 + i);
+    c.innerHTML = lightCardHTML(l.label, "bulb");
+    c.querySelector(".n").textContent = l.label;
+    wrap.appendChild(c);
+    wireCard(c, [l.id], false);
+  });
+}
+
+function buildScenes() {
+  const nav = $("scenes");
+  SCENES.forEach((sc) => {
+    const b = document.createElement("button");
+    b.className = "scene"; b.style.setProperty("--scene-c", sc.c);
+    b.innerHTML = `<span class="si"><svg><use href="#i-${sc.icon}"/></svg></span><span>${sc.name}</span>`;
+    b.onclick = () => {
+      nav.querySelectorAll(".scene").forEach((x) => x.classList.remove("active", "shine"));
+      void b.offsetWidth; b.classList.add("active", "shine");
+      sc.run(); toast(sc.msg);
+      clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove("active"), 4000);
+    };
+    nav.appendChild(b);
+  });
+}
+
+/* ============================================================
+   Render
+   ============================================================ */
+function renderLightCard(card, ids, isMaster) {
+  const ss = ids.map((id) => states[id]).filter(Boolean);
+  const onList = ss.filter((s) => s.state === "on");
+  const on = onList.length > 0;
+  const pct = on ? Math.round(onList.reduce((t, s) => t + (s.attributes.brightness || 0), 0) / onList.length / 2.55) : 0;
+  const color = on ? rgbOf(onList[0]) : "#ffb85c";
+  card.classList.toggle("is-on", on);
+  card.style.setProperty("--lc", color);
+  card.style.setProperty("--lc-glow", on ? color.replace("rgb(", "rgba(").replace(")", ",.55)") : "transparent");
+  const pill = card.querySelector(".vpill");
+  if (!pill._dragging) { pill.style.setProperty("--v", pct / 100); tweenNumber(card.querySelector(".num"), pct); }
+  const hp = card.querySelector(".hpill");
+  const k = onList[0]?.attributes?.color_temp_kelvin;
+  if (k && !hp._dragging) {
+    const a = onList[0].attributes, lo = a.min_color_temp_kelvin || 2000, hi = a.max_color_temp_kelvin || 6500;
+    hp.style.setProperty("--v", clamp((k - lo) / (hi - lo), 0, 1));
+  }
+  if (isMaster) {
+    card.querySelectorAll(".count i").forEach((dot, i) => dot.classList.toggle("on", states[ids[i]]?.state === "on"));
+    card.querySelector(".bigtoggle").classList.toggle("on", on);
+    if (!card.querySelector(".s").dataset.built) {
+      const t = document.createElement("span"); t.className = "cnt"; t.style.marginLeft = ".6rem";
+      card.querySelector(".s").appendChild(t); card.querySelector(".s").dataset.built = 1;
+    }
+    card.querySelector(".cnt").textContent = ss.length ? `${onList.length} of ${ss.length} on` : "";
+  } else {
+    const s = ss[0], l = LIGHTS.find((x) => x.id === ids[0]);
+    card.querySelector(".s").textContent = !s ? "Not found" : s.state === "unavailable" ? "Unavailable" : on ? `On · ${l.brand}` : `Off · ${l.brand}`;
+  }
+}
+function renderLights() {
+  renderLightCard($("card_master"), ALL, true);
+  LIGHTS.forEach((l) => renderLightCard(document.getElementById("card_" + cssId(l.id)), [l.id], false));
+  renderAmbient();
+}
+function renderAmbient() {
+  const on = ALL.map((id) => states[id]).filter((s) => s?.state === "on");
+  const root = document.documentElement.style;
+  const defaults = ["#3a2a12", "#10233f", "#241338"];
+  [0, 1, 2].forEach((i) => {
+    const s = on[i % Math.max(on.length, 1)];
+    const c = s?.attributes?.rgb_color;
+    root.setProperty(`--amb${i + 1}`, c ? `rgb(${c.map((x) => Math.round(x * .55)).join(",")})` : defaults[i]);
+  });
+  root.setProperty("--amb-opacity", on.length ? ".95" : ".45");
+}
+
+const APP_NAMES = { "com.google.android.youtube.tv": "YouTube", "com.netflix.ninja": "Netflix", "com.google.android.tvlauncher": "Home screen",
+                    "com.google.android.apps.tv.launcherx": "Home screen", "com.disney.disneyplus": "Disney+", "com.amazon.amazonvideo.livingroom": "Prime Video",
+                    "com.spotify.tv.android": "Spotify", "com.imad.ambient": "Ambient" };
+const prettyApp = (a) => APP_NAMES[a] || (a ? a.split(".").pop().replace(/^\w/, (c) => c.toUpperCase()) : "");
+let volBusy = false;
+function renderTV() {
+  const s = states[TV], card = $("tv");
+  if (!s) { $("tvState").textContent = "Not found"; return; }
+  const on = !["off", "unavailable", "standby"].includes(s.state), a = s.attributes;
+  card.classList.toggle("is-on", on);
+  $("tvState").textContent = s.state === "unavailable" ? "Unavailable" : on ? "On" : "Off";
+  const app = prettyApp(a.app_id || a.app_name);
+  $("tvApp").innerHTML = on ? (app ? `Now on <b></b>` : "On") : "TV is off";
+  if (on && app) $("tvApp").querySelector("b").textContent = app;
+  const vol = $("vol");
+  if (!vol._dragging && !volBusy && a.volume_level != null) {
+    vol.style.setProperty("--v", a.volume_level); $("volVal").textContent = Math.round(a.volume_level * 100);
+  }
+  $("muteBtn").querySelector("span").textContent = a.is_volume_muted ? "Unmute" : "Mute";
+  $("muteBtn").querySelector("use").setAttribute("href", a.is_volume_muted ? "#i-spk" : "#i-mute");
+}
+function renderAll() { renderLights(); renderTV(); }
+
+function onStateChanged(id) {
+  if (ALL.includes(id)) {
+    renderLights();
+    confirmCard(document.getElementById("card_" + cssId(id)));
+    if (!ALL.some((x) => document.getElementById("card_" + cssId(x))?.classList.contains("pending"))) confirmCard($("card_master"));
+  }
+  if (id === TV) { renderTV(); confirmCard($("tv")); volWatch(); }
+}
+
+/* ============================================================
+   TV controls
+   ============================================================ */
+function tvKey(cmd, extra = {}) {
+  return call("remote", "send_command", TV_REMOTE, { command: cmd, ...extra }).catch((e) => toast(e.message || "TV didn't respond", "err"));
+}
+$("tvPower").onclick = () => {
+  const on = $("tv").classList.contains("is-on");
+  $("tv").classList.add("pending");
+  call("media_player", on ? "turn_off" : "turn_on", TV).then(() => toast(on ? "TV turned off" : "TV turning on", "info")).catch((e) => toast(e.message || "TV didn't respond", "err"));
+};
+document.querySelectorAll("[data-key]").forEach((b) => b.addEventListener("click", () => tvKey(b.dataset.key)));
+document.querySelectorAll("[data-app]").forEach((b) => b.addEventListener("click", () => {
+  call("remote", "turn_on", TV_REMOTE, { activity: b.dataset.app }).then(() => toast(`Opening ${b.textContent.trim()}`, "info")).catch((e) => toast(e.message || "TV didn't respond", "err"));
+}));
+$("muteBtn").onclick = () => {
+  const muted = !!states[TV]?.attributes?.is_volume_muted;
+  call("media_player", "volume_mute", TV, { is_volume_muted: !muted }).then(() => toast(muted ? "Sound on" : "Muted", "info")).catch(() => tvKey("VOLUME_MUTE"));
+};
+// D-pad glow follows the pressed direction
+document.querySelectorAll(".pad .seg").forEach((b) => b.addEventListener("pointerdown", () => {
+  const g = $("padGlow"); g.style.setProperty("--a", b.dataset.a); g.classList.add("show");
+  setTimeout(() => g.classList.remove("show"), 260);
+}));
+
+/* Volume: this TV only accepts "volume up / down one step" (no "set to X%"),
+   so the slider works out how many steps to press, sends them, then corrects itself. */
+let volStep = parseFloat(store.get("tv_vol_step")) || 0.01;   // learned size of one step
+let volLearned = !!store.get("tv_vol_step");                  // until learned, probe with 2 presses first
+let volTarget = null, volWaiter = null;
+const curVol = () => states[TV]?.attributes?.volume_level;
+function volWatch() { if (volWaiter) volWaiter(); }
+function waitVolChange(before, ms) {
+  return new Promise((res) => {
+    let settle;
+    const done = () => { volWaiter = null; clearTimeout(settle); clearTimeout(to); res(curVol()); };
+    volWaiter = () => { if (curVol() !== before) { clearTimeout(settle); settle = setTimeout(done, 700); } };
+    const to = setTimeout(done, ms);
+  });
+}
+async function setTvVolume(target) {
+  volTarget = target;
+  if (volBusy) return;               // a running loop will pick up the new target
+  volBusy = true; $("vol").classList.add("busy");
+  try {
+    for (let pass = 0; pass < 5; pass++) {
+      const before = curVol(); if (before == null) break;
+      const steps = Math.round((volTarget - before) / volStep);
+      if (steps === 0) break;
+      const n = Math.min(Math.abs(steps), volLearned ? 60 : 2);
+      await call("remote", "send_command", TV_REMOTE, { command: steps > 0 ? "VOLUME_UP" : "VOLUME_DOWN", num_repeats: n, delay_secs: 0.05 });
+      const after = await waitVolChange(before, 2500 + n * 60);
+      if (after == null || after === before) break;
+      const learned = Math.abs(after - before) / n;
+      if (learned > 0.002 && learned < 0.2) { volStep = learned; volLearned = true; store.set("tv_vol_step", String(learned)); }
+      if (!volLearned) break;
+    }
+    toast(`Volume ${Math.round((curVol() ?? volTarget) * 100)}`, "info");
+  } catch (e) { toast(e.message || "TV didn't respond", "err"); }
+  volBusy = false; $("vol").classList.remove("busy"); renderTV();
+}
+makeSlider($("vol"), {
+  onInput: (v) => { $("volVal").textContent = Math.round(v * 100); },
+  onCommit: (v) => setTvVolume(v),
+});
+
+/* ============================================================
+   Clock, greeting, fullscreen
+   ============================================================ */
+function tick() {
+  const d = new Date();
+  $("time").textContent = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  $("date").textContent = d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+  const h = d.getHours();
+  $("hello").textContent = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+}
+tick(); setInterval(tick, 10000);
+let wakeLock;
+$("fullBtn").onclick = async () => {
+  try {
+    if (!document.fullscreenElement) { await document.documentElement.requestFullscreen(); wakeLock = await navigator.wakeLock?.request("screen"); }
+    else { await document.exitFullscreen(); wakeLock?.release(); }
+  } catch {}
+};
+
+/* ============================================================
+   Setup
+   ============================================================ */
+$("connectBtn").onclick = () => {
+  const host = cleanHost($("host").value);
+  const token = $("token").value.trim();
+  if (!host || !token) { $("err").textContent = "Please fill in both boxes."; return; }
+  store.set("ha_host", host); store.set("ha_token", token); $("token").value = "";
+  authFailed = false; connect();
+};
+// long-press the connection pill (1.5 s) to change address / token
+(() => {
+  let t;
+  $("conn").addEventListener("pointerdown", () => { t = setTimeout(() => { store.del("ha_token"); authFailed = true; ws?.close(); showSetup(); }, 1500); });
+  ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => $("conn").addEventListener(ev, () => clearTimeout(t)));
+})();
+
+buildScenes();
+buildLights();
+connect();
+</script>
+</body>
+</html>
